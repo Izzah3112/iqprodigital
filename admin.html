@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Panel admin | BijakDigital</title>
+<link rel="stylesheet" href="/theme.css">
+<link rel="stylesheet" href="/admin.css">
+</head>
+<body class="admin">
+
+<!-- Gate: login / not admin / demo -->
+<div class="gate" id="gate">
+  <div class="card">
+    <h1 id="gateTitle">Panel admin</h1>
+    <p class="muted" id="gateText">Log masuk dengan akaun admin anda.</p>
+    <form id="gateForm" class="stack" style="margin-top:18px">
+      <label class="field"><span>E-mel</span><input type="email" name="email" required autocomplete="username"></label>
+      <label class="field"><span>Kata laluan</span><input type="password" name="password" required autocomplete="current-password"></label>
+      <button class="button primary full" type="submit">Log masuk</button>
+    </form>
+    <div id="gateActions" class="stack" style="margin-top:18px" hidden>
+      <button class="btn-sm" id="gateLogout" type="button">Log keluar</button>
+      <a class="btn-sm" href="index.html">Kembali ke kedai</a>
+    </div>
+  </div>
+</div>
+
+<div class="admin-shell" id="shell" hidden>
+  <aside class="admin-side">
+    <a class="brand" href="index.html"><span class="brand-mark">BD</span><span>BIJAKDIGITAL<small>Panel admin</small></span></a>
+    <nav class="admin-nav" aria-label="Menu admin">
+      <button data-view="overview" class="active"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Ringkasan</span></button>
+      <button data-view="products"><svg viewBox="0 0 24 24"><path d="M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8"/></svg><span>Produk</span></button>
+      <button data-view="orders"><svg viewBox="0 0 24 24"><path d="M6 2h12v20l-3-2-3 2-3-2-3 2zM9 7h6M9 11h6M9 15h4"/></svg><span>Pesanan</span></button>
+      <button data-view="customers"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M17 11a3 3 0 0 0 0-6M22 21c0-3-2-5-4-5.5"/></svg><span>Pelanggan</span></button>
+      <button data-view="codes"><svg viewBox="0 0 24 24"><path d="M20.6 13.4L13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01"/></svg><span>Kod diskaun</span></button>
+    </nav>
+    <div class="side-foot"><span id="adminEmail"></span><a href="index.html" target="_blank" rel="noopener">Lihat kedai ↗</a><button id="logout" type="button">Log keluar</button></div>
+  </aside>
+
+  <main class="admin-main">
+    <!-- OVERVIEW -->
+    <section data-panel="overview">
+      <div class="admin-head"><div><h1>Ringkasan jualan</h1><p>Semua angka dalam waktu Malaysia (MYT).</p></div>
+        <div class="toolbar"><div class="seg" id="rangeSeg"><button data-range="day" class="active">30 hari</button><button data-range="month">12 bulan</button></div><button class="btn-sm" id="csvOrders" type="button">Muat turun CSV pesanan</button></div></div>
+      <div class="kpis">
+        <div class="kpi"><span>Jualan hari ini</span><b id="kToday">—</b><small id="kTodayN"></small></div>
+        <div class="kpi"><span>Jualan bulan ini</span><b id="kMonth">—</b><small id="kMonthN"></small></div>
+        <div class="kpi"><span>Jualan 12 bulan</span><b id="kYear">—</b><small id="kYearN"></small></div>
+        <div class="kpi"><span>Pelanggan berdaftar</span><b id="kCust">—</b><small id="kCustN"></small></div>
+      </div>
+      <div class="two-col">
+        <div class="panel"><h2><span id="chartTitle">Jualan harian (30 hari)</span></h2><svg class="chart" id="chart" role="img" aria-label="Carta jualan"></svg></div>
+        <div class="panel"><h2>Produk terlaris</h2><table class="atable"><thead><tr><th>Produk</th><th class="num">Unit</th><th class="num">Jualan</th></tr></thead><tbody id="topProducts"></tbody></table></div>
+      </div>
+      <div class="panel"><h2>Laporan <span class="hint" id="reportHint"></span></h2><div style="overflow-x:auto"><table class="atable"><thead><tr><th>Tempoh</th><th class="num">Pesanan</th><th class="num">Jualan</th></tr></thead><tbody id="reportRows"></tbody></table></div></div>
+    </section>
+
+    <!-- PRODUCTS -->
+    <section data-panel="products" hidden>
+      <div class="admin-head"><div><h1>Produk</h1><p>Tambah produk, muat naik fail, tetapkan harga, promosi dan pakej bundle.</p></div>
+        <div class="toolbar"><input id="prodSearch" placeholder="Cari produk…" aria-label="Cari produk"><button class="button primary" id="newProduct" type="button">+ Tambah produk</button></div></div>
+      <div class="table-wrap"><table class="atable"><thead><tr><th>Produk</th><th>Jenis</th><th class="num">Harga</th><th>Promosi</th><th>Papar</th><th></th></tr></thead><tbody id="prodRows"></tbody></table></div>
+    </section>
+
+    <!-- ORDERS -->
+    <section data-panel="orders" hidden>
+      <div class="admin-head"><div><h1>Pesanan</h1><p>Klik pesanan untuk lihat butiran, hantar semula e-mel atau urus license.</p></div>
+        <div class="toolbar"><input id="orderSearch" placeholder="No. pesanan / e-mel…" aria-label="Cari pesanan"><select id="orderStatus" aria-label="Status"><option value="">Semua status</option><option value="paid">Dibayar</option><option value="pending">Belum dibayar</option><option value="failed">Gagal</option><option value="cancelled">Dibatalkan</option><option value="refunded">Dipulangkan</option></select></div></div>
+      <div class="table-wrap"><table class="atable"><thead><tr><th>Pesanan</th><th>Tarikh</th><th>Pelanggan</th><th>Item</th><th class="num">Jumlah</th><th>Status</th></tr></thead><tbody id="orderRows"></tbody></table></div>
+      <button class="btn-sm more" id="moreOrders" type="button" hidden>Muat lagi</button>
+    </section>
+
+    <!-- CUSTOMERS -->
+    <section data-panel="customers" hidden>
+      <div class="admin-head"><div><h1>Pelanggan</h1><p>Semua akaun berdaftar dan jumlah belanja mereka.</p></div>
+        <div class="toolbar"><input id="custSearch" placeholder="Nama / e-mel / telefon…" aria-label="Cari pelanggan"><button class="btn-sm" id="csvCust" type="button">Muat turun CSV</button></div></div>
+      <div class="table-wrap"><table class="atable"><thead><tr><th>Pelanggan</th><th>Telefon</th><th>Daftar</th><th class="num">Pesanan</th><th class="num">Jumlah belanja</th><th>Terakhir beli</th></tr></thead><tbody id="custRows"></tbody></table></div>
+    </section>
+
+    <!-- CODES -->
+    <section data-panel="codes" hidden>
+      <div class="admin-head"><div><h1>Kod diskaun</h1><p>Kod peratus atau nilai tetap, dengan had penggunaan dan tempoh.</p></div>
+        <div class="toolbar"><button class="button primary" id="newCode" type="button">+ Kod baharu</button></div></div>
+      <div class="table-wrap"><table class="atable"><thead><tr><th>Kod</th><th>Diskaun</th><th class="num">Min. belian</th><th class="num">Digunakan</th><th>Tempoh</th><th>Aktif</th><th></th></tr></thead><tbody id="codeRows"></tbody></table></div>
+    </section>
+  </main>
+</div>
+
+<!-- PRODUCT EDITOR -->
+<dialog class="sheet" id="prodDialog">
+  <form id="prodForm" method="dialog">
+    <div class="sheet-head"><h2 id="prodTitle">Produk baharu</h2><button type="button" data-close aria-label="Tutup">✕</button></div>
+    <div class="sheet-body">
+      <div class="grid2">
+        <label class="field"><span>Nama produk</span><input name="title" required maxlength="120"></label>
+        <label class="field"><span>Slug (pautan) <span class="hint">huruf kecil &amp; sengkang</span></span><input name="slug" required pattern="[a-z0-9\-]+" maxlength="80"></label>
+      </div>
+      <label class="field"><span>Penerangan</span><textarea name="description" maxlength="600"></textarea></label>
+      <div class="grid3">
+        <label class="field"><span>Jenis</span><select name="kind"><option value="download">Fail untuk dimuat turun</option><option value="license">App / template berlesen</option><option value="bundle">Pakej bundle</option></select></label>
+        <label class="field"><span>Kategori</span><select name="category"><option>Pendidikan</option><option>Game</option><option>Template</option></select></label>
+        <label class="field"><span>Label kecil <span class="hint">cth: Terlaris</span></span><input name="badge" maxlength="30"></label>
+      </div>
+      <div class="grid3">
+        <label class="field"><span>Harga (RM)</span><input name="price" type="number" min="0" step="0.01" required></label>
+        <label class="field"><span>Harga promosi (RM) <span class="hint">kosong = tiada</span></span><input name="sale_price" type="number" min="0" step="0.01"></label>
+        <label class="field"><span>Promosi tamat <span class="hint">kosong = tiada had</span></span><input name="sale_ends_at" type="datetime-local"></label>
+      </div>
+
+      <div class="field"><span>Gambar produk <span class="hint">JPG/PNG/WebP — jika tiada, ikon di bawah dipaparkan</span></span>
+        <div class="upload"><div class="thumb" id="imgPreview"></div><div class="stack" style="gap:6px"><input type="file" name="image" accept="image/png,image/jpeg,image/webp"><button class="link-btn danger" type="button" id="removeImage" hidden>Buang gambar</button></div></div></div>
+
+      <div class="field" id="fileField"><span>Fail produk <span class="hint">PDF, Word, Excel, ZIP atau HTML — disimpan secara peribadi</span></span>
+        <div class="upload"><div class="stack" style="gap:6px"><input type="file" name="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.zip,.html,.htm"><span class="hint" id="currentFile">Tiada fail lagi</span></div></div></div>
+
+      <label class="field" id="appField"><span>Pautan app / template <span class="hint">pelanggan dapat license key untuk membukanya</span></span><input name="app_url" type="url" placeholder="https://app-anda.netlify.app"></label>
+
+      <div class="field" id="bundleField"><span>Isi pakej bundle <span class="hint">pilih produk yang termasuk</span></span><div class="bundle-list" id="bundleList"></div></div>
+
+      <div class="field"><span>Ikon (jika tiada gambar)</span><div class="icon-pick" id="iconPick"></div></div>
+      <div class="grid3">
+        <label class="field"><span>Warna tema</span><input name="color" type="color" value="#9b7bff" style="height:44px;padding:4px"></label>
+        <label class="field"><span>Susunan <span class="hint">kecil = di depan</span></span><input name="sort" type="number" value="0"></label>
+        <div class="field"><span>Paparan</span><label class="check"><input type="checkbox" name="active" checked> Papar di kedai</label><label class="check"><input type="checkbox" name="featured"> Produk pilihan (di atas)</label></div>
+      </div>
+    </div>
+    <div class="sheet-foot"><button class="btn-sm" type="button" data-close>Batal</button><button class="button primary" type="submit" id="prodSave">Simpan produk</button></div>
+  </form>
+</dialog>
+
+<!-- ORDER DETAIL -->
+<dialog class="sheet" id="orderDialog">
+  <div class="sheet-head"><h2 id="oTitle">Pesanan</h2><button type="button" data-close aria-label="Tutup">✕</button></div>
+  <div class="sheet-body" id="oBody"></div>
+  <div class="sheet-foot" id="oActions"></div>
+</dialog>
+
+<!-- CODE EDITOR -->
+<dialog class="sheet" id="codeDialog">
+  <form id="codeForm" method="dialog">
+    <div class="sheet-head"><h2 id="codeTitle">Kod diskaun baharu</h2><button type="button" data-close aria-label="Tutup">✕</button></div>
+    <div class="sheet-body">
+      <div class="grid3">
+        <label class="field"><span>Kod <span class="hint">huruf besar &amp; nombor</span></span><input name="code" required pattern="[A-Za-z0-9_\-]{3,30}" style="text-transform:uppercase"></label>
+        <label class="field"><span>Jenis</span><select name="kind"><option value="percent">Peratus (%)</option><option value="fixed">Nilai tetap (RM)</option></select></label>
+        <label class="field"><span>Nilai</span><input name="value" type="number" min="0.01" step="0.01" required></label>
+      </div>
+      <div class="grid3">
+        <label class="field"><span>Belian minimum (RM)</span><input name="min_total" type="number" min="0" step="0.01" value="0"></label>
+        <label class="field"><span>Had penggunaan <span class="hint">kosong = tiada had</span></span><input name="max_uses" type="number" min="1" step="1"></label>
+        <div class="field"><span>Status</span><label class="check"><input type="checkbox" name="active" checked> Aktif</label></div>
+      </div>
+      <div class="grid2">
+        <label class="field"><span>Mula <span class="hint">kosong = sekarang</span></span><input name="starts_at" type="datetime-local"></label>
+        <label class="field"><span>Tamat <span class="hint">kosong = tiada had</span></span><input name="ends_at" type="datetime-local"></label>
+      </div>
+      <label class="field"><span>Nota dalaman</span><input name="note" maxlength="120" placeholder="cth: Promosi Merdeka"></label>
+    </div>
+    <div class="sheet-foot"><button class="btn-sm" type="button" data-close>Batal</button><button class="button primary" type="submit">Simpan kod</button></div>
+  </form>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="/config.js"></script>
+<script src="/lib.js"></script>
+<script src="/admin.js"></script>
+</body></html>

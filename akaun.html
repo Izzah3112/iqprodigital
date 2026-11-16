@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Akaun saya | BijakDigital</title>
+<link rel="stylesheet" href="/theme.css">
+</head>
+<body>
+<header class="site-header">
+<a class="brand" href="index.html"><span class="brand-mark">BD</span><span>BIJAKDIGITAL<small>Bahan digital untuk semua</small></span></a>
+<nav><a href="index.html#produk">Produk</a><a href="index.html#kategori">Kategori</a><a href="index.html#faq">FAQ</a></nav>
+<div class="header-actions"><a class="account-link" id="accountLink" href="akaun.html">Akaun</a><a class="cart-button" href="index.html#checkout">Troli</a></div>
+</header>
+<section class="page-hero"><h1 id="pageTitle">Akaun saya</h1><p id="pageSub">Log masuk untuk membayar, memuat turun produk dan melihat sejarah pembelian.</p></section>
+<main class="page-main">
+
+<div class="card auth-card" id="demoCard" hidden>
+  <h2>Mod demo</h2><p class="muted">Halaman akaun akan berfungsi selepas Supabase disambungkan dalam <b>config.js</b>.</p>
+  <a class="button primary" href="index.html">Kembali ke kedai</a>
+</div>
+
+<div class="card auth-card" id="authCard" hidden>
+  <div class="tabs" role="tablist"><button class="active" data-tab="login" type="button">Log masuk</button><button data-tab="register" type="button">Daftar akaun</button></div>
+  <form id="loginForm" class="stack">
+    <label class="field"><span>E-mel</span><input type="email" name="email" required autocomplete="email"></label>
+    <label class="field"><span>Kata laluan</span><input type="password" name="password" required autocomplete="current-password"></label>
+    <button class="button primary full" type="submit">Log masuk</button>
+    <button class="link-btn" type="button" id="forgotBtn">Lupa kata laluan?</button>
+  </form>
+  <form id="registerForm" class="stack" hidden>
+    <label class="field"><span>Nama penuh</span><input name="full_name" required autocomplete="name"></label>
+    <label class="field"><span>No. telefon</span><input name="phone" required inputmode="tel" autocomplete="tel" placeholder="0123456789"></label>
+    <label class="field"><span>E-mel</span><input type="email" name="email" required autocomplete="email"></label>
+    <label class="field"><span>Kata laluan (minimum 8 aksara)</span><input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
+    <button class="button primary full" type="submit">Daftar akaun</button>
+    <p class="muted">Dengan mendaftar, anda bersetuju dengan terma penggunaan dan lesen setiap produk.</p>
+  </form>
+  <form id="forgotForm" class="stack" hidden>
+    <p class="muted">Masukkan e-mel akaun anda. Kami akan hantar pautan untuk menetapkan kata laluan baharu.</p>
+    <label class="field"><span>E-mel</span><input type="email" name="email" required autocomplete="email"></label>
+    <button class="button primary full" type="submit">Hantar pautan</button>
+    <button class="link-btn" type="button" data-back>Kembali ke log masuk</button>
+  </form>
+  <form id="resetForm" class="stack" hidden>
+    <p class="muted">Tetapkan kata laluan baharu untuk akaun anda.</p>
+    <label class="field"><span>Kata laluan baharu</span><input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
+    <button class="button primary full" type="submit">Simpan kata laluan</button>
+  </form>
+</div>
+
+<div class="account-grid" id="dashboard" hidden>
+  <aside class="card">
+    <h2>Profil</h2>
+    <form id="profileForm" class="stack">
+      <label class="field"><span>E-mel</span><input id="pEmail" disabled></label>
+      <label class="field"><span>Nama penuh</span><input id="pName" name="full_name" autocomplete="name"></label>
+      <label class="field"><span>No. telefon</span><input id="pPhone" name="phone" inputmode="tel" autocomplete="tel"></label>
+      <button class="btn-sm solid" type="submit">Simpan profil</button>
+    </form>
+    <hr style="border:0;border-top:1px solid var(--line);margin:22px 0">
+    <div class="stack">
+      <a class="btn-sm" id="adminLink" href="admin.html" hidden>Panel admin</a>
+      <button class="btn-sm" id="logoutBtn" type="button">Log keluar</button>
+    </div>
+  </aside>
+  <div class="stack" style="gap:24px">
+    <section class="card"><h2>Produk saya</h2><p class="muted" style="margin:-8px 0 16px">Muat turun semula bila-bila masa. Pautan muat turun aktif selama 2 minit setiap kali diklik.</p><div class="lib-list" id="library"></div></section>
+    <section class="card"><h2>Sejarah pembelian</h2><div style="overflow-x:auto"><table class="orders-table"><thead><tr><th>Pesanan</th><th>Tarikh</th><th>Item</th><th>Jumlah</th><th>Status</th></tr></thead><tbody id="orders"></tbody></table></div></section>
+  </div>
+</div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="/config.js"></script>
+<script src="/lib.js"></script>
+<script src="/akaun.js"></script>
+</body></html>

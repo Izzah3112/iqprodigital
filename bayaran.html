@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Status bayaran | BijakDigital</title>
+<link rel="stylesheet" href="/theme.css">
+</head>
+<body>
+<header class="site-header">
+<a class="brand" href="index.html"><span class="brand-mark">BD</span><span>BIJAKDIGITAL<small>Bahan digital untuk semua</small></span></a>
+<nav><a href="index.html#produk">Produk</a><a href="index.html#kategori">Kategori</a><a href="index.html#faq">FAQ</a></nav>
+<div class="header-actions"><a class="account-link" id="accountLink" href="akaun.html">Akaun</a><a class="cart-button" href="index.html#checkout">Troli</a></div>
+</header>
+<section class="page-hero"><h1>Status bayaran</h1><p>Kami sedang mengesahkan bayaran anda dengan ToyyibPay.</p></section>
+<main class="page-main">
+  <div class="card status-card" id="statusCard" aria-live="polite">
+    <div class="status-icon wait" id="sIcon">◌</div>
+    <h2 id="sTitle">Mengesahkan bayaran…</h2>
+    <p class="muted" id="sText">Ini biasanya mengambil masa beberapa saat. Jangan tutup halaman ini.</p>
+    <div class="actions" id="sActions"></div>
+  </div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
+<script src="/config.js"></script>
+<script src="/lib.js"></script>
+<script src="/bayaran.js"></script>
+</body></html>

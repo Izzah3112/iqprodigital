@@ -1,0 +1,60 @@
+/* Resit rasmi — paparan skrin + cetak A4 */
+.receipt-page{background:var(--page)}
+.rc-toolbar{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;max-width:860px;margin:28px auto 16px;padding:0 16px}
+.rc-wrap{max-width:860px;margin:0 auto 70px;padding:0 16px}
+.receipt{position:relative;overflow:hidden;background:#fff;color:#1b1640;border:1px solid var(--line);border-radius:18px;box-shadow:0 20px 60px rgba(60,40,140,.10);padding:44px 48px;font-size:14px;line-height:1.55}
+.receipt::before{content:"";position:absolute;left:0;right:0;top:0;height:6px;background:var(--holo);background-size:200% 100%}
+.rc-head{display:flex;justify-content:space-between;gap:30px;padding-bottom:26px;border-bottom:1px solid #e6e2f6}
+.rc-biz{display:flex;gap:14px;align-items:flex-start;max-width:56%}
+.rc-mark{flex:none;width:46px;height:46px;border-radius:13px;display:grid;place-items:center;font-family:var(--display);font-weight:700;font-size:15px;color:#140f3a;background-image:var(--holo)}
+.rc-biz b{display:block;font-family:var(--display);font-weight:600;font-size:17px;letter-spacing:-.01em}
+.rc-biz small{display:block;color:#5f5a86;font-size:12px;margin:2px 0 6px}
+.rc-biz div span{display:block;color:#3d3866;font-size:13px}
+.rc-title{text-align:right}
+.rc-title h1{font-family:var(--display);font-weight:600;font-size:30px;letter-spacing:.12em;margin:0 0 10px;color:#5a3fd8}
+.rc-title dl{display:grid;grid-template-columns:auto auto;gap:3px 14px;margin:0;font-size:13px}
+.rc-title dt{color:#5f5a86;text-align:right}
+.rc-title dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}
+.rc-parties{display:grid;grid-template-columns:1fr 1fr;gap:24px;padding:24px 0}
+.rc-parties h2{font-size:11.5px;font-weight:600;letter-spacing:.12em;text-transform:uppercase;color:#5f5a86;margin:0 0 6px}
+.rc-parties p{margin:0}
+.rc-parties b{display:block;font-size:15px}
+.rc-parties span{display:block;color:#3d3866;font-size:13px}
+.rc-items{width:100%;border-collapse:collapse;margin-top:4px}
+.rc-items th{text-align:left;font-size:11.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:#5f5a86;padding:10px 12px;background:#f7f6ff;border-top:1px solid #e6e2f6;border-bottom:1px solid #e6e2f6}
+.rc-items td{padding:12px;border-bottom:1px solid #eeebf8;vertical-align:top}
+.rc-items td:first-child,.rc-items th:first-child{width:32px;color:#5f5a86}
+.rc-items .num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rc-items small{display:block;color:#5f5a86;font-size:12px}
+.rc-totals{margin:18px 0 0 auto;width:min(320px,100%);display:grid;gap:8px}
+.rc-totals div{display:flex;justify-content:space-between;gap:16px;font-variant-numeric:tabular-nums}
+.rc-totals span{color:#5f5a86}
+.rc-totals .grand{margin-top:6px;padding-top:12px;border-top:2px solid #1b1640;font-size:16px}
+.rc-totals .grand span{color:#1b1640;font-weight:600}
+.rc-totals .grand b{font-family:var(--display);font-size:20px}
+.rc-note-small{margin:0;text-align:right;font-size:11.5px;color:#8580b3}
+.rc-foot{margin-top:34px;padding-top:18px;border-top:1px dashed #d3cbf3;color:#5f5a86;font-size:12.5px;text-align:center}
+.rc-foot p{margin:0 0 4px}
+.rc-ref{font-family:ui-monospace,Menlo,monospace;font-size:11px;color:#9a95bf}
+.rc-stamp{position:absolute;top:120px;right:-6px;transform:rotate(-14deg);padding:6px 18px;border:3px solid #c2285e;color:#c2285e;border-radius:8px;font-family:var(--display);font-weight:700;letter-spacing:.14em;font-size:20px;opacity:.75;background:rgba(255,255,255,.7)}
+@media(max-width:620px){
+  .receipt{padding:28px 20px;border-radius:14px}
+  .rc-head{flex-direction:column;gap:18px}.rc-biz{max-width:none}.rc-title{text-align:left}.rc-title dl{justify-content:start}.rc-title dt{text-align:left}
+  .rc-parties{grid-template-columns:1fr;gap:16px}
+  .rc-items th:nth-child(3),.rc-items td:nth-child(3){display:none}
+  .rc-stamp{top:18px;right:10px;font-size:15px}
+}
+@media print{
+  @page{size:A4;margin:14mm}
+  body,.receipt-page{background:#fff!important}
+  .no-print,#toasts,.progress{display:none!important}
+  .rc-wrap{max-width:none;margin:0;padding:0}
+  .receipt{border:0;border-radius:0;box-shadow:none;padding:0}
+  .receipt::before{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .rc-mark,.rc-items th{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+.demo-bar{} @media print{.demo-bar{display:none!important}}
+
+.rc-logo{flex:none;width:190px;height:auto;border-radius:12px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.rc-biz{max-width:62%}
+@media(max-width:620px){.rc-logo{width:140px}}

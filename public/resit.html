@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<script src="i18n-en.js"></script>
+<script src="i18n.js"></script>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#120d33">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="IQ Pro">
+<link rel="apple-touch-icon" href="img/icons/apple-touch-icon.png">
+<script src="pwa.js" defer></script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Resit | IQ Pro Digital</title>
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="resit.css">
+</head>
+<body class="receipt-page">
+<header class="site-header no-print">
+<a class="brand brand-logo" href="index.html"><img src="img/logo.png" alt="IQ Pro Digital" width="360" height="64"></a>
+<nav><a href="index.html#produk">Produk</a><a href="affiliate.html">Affiliate</a><a href="index.html#faq">FAQ</a></nav>
+<div class="header-actions"><a class="account-link" id="accountLink" href="akaun.html">Akaun</a><a class="cart-button cart-ic" href="index.html#checkout" aria-label="Troli" title="Troli"><svg class="cart-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 3.5h2.6l2.3 11.2a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.6-1.2l1.7-7.3H6.2"/><circle cx="9.5" cy="20" r="1.5"/><circle cx="17.5" cy="20" r="1.5"/></svg><span class="cart-count" data-cart-count hidden>0</span></a></div>
+</header>
+
+<div class="rc-toolbar no-print">
+  <a class="btn-sm" href="akaun.html" id="backLink">← Kembali ke Akaun</a>
+  <button class="button primary" type="button" id="printBtn">Simpan PDF / Cetak</button>
+</div>
+
+<main class="rc-wrap">
+  <a class="back-btn light rc-back" href="index.html" data-goback><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Kembali</a>
+  <div class="card status-card" id="rcMsg" hidden><div class="status-icon bad">!</div><h2 id="rcMsgTitle"></h2><p class="muted" id="rcMsgText"></p><div class="actions"><a class="button primary" href="akaun.html">Pergi ke Akaun</a></div></div>
+
+  <article class="receipt" id="receipt" hidden>
+    <div class="rc-stamp" id="rcStamp" hidden>DIPULANGKAN</div>
+    <header class="rc-head">
+      <div class="rc-biz">
+        <img class="rc-logo" src="img/logo-badge.png" alt="IQ Pro Digital" width="261" height="72">
+        <div><b id="bizName">—</b><small id="bizSsm"></small><span id="bizAddr"></span><span id="bizContact"></span></div>
+      </div>
+      <div class="rc-title"><h1>RESIT</h1><dl><dt>No. resit</dt><dd id="rcNo">—</dd><dt>Tarikh</dt><dd id="rcDate">—</dd><dt>No. pesanan</dt><dd id="rcOrder">—</dd></dl></div>
+    </header>
+
+    <section class="rc-parties">
+      <div><h2>Dibayar oleh</h2><p><b id="toName">—</b><span id="toEmail"></span><span id="toPhone"></span></p></div>
+      <div><h2>Pembayaran</h2><p><b id="payMethod">—</b><span id="payRef"></span><span id="payStatus"></span></p></div>
+    </section>
+
+    <table class="rc-items">
+      <thead><tr><th>#</th><th>Perkara</th><th>Jenis</th><th class="num">Harga (RM)</th></tr></thead>
+      <tbody id="rcItems"></tbody>
+    </table>
+
+    <div class="rc-totals">
+      <div><span>Jumlah kecil</span><b id="tSub">—</b></div>
+      <div id="tDiscRow" hidden><span id="tDiscLabel">Diskaun</span><b id="tDisc">—</b></div>
+      <div class="grand"><span>Jumlah dibayar</span><b id="tTotal">—</b></div>
+      <p class="rc-note-small">Harga dalam Ringgit Malaysia (RM).</p>
+    </div>
+
+    <div class="rc-foot"><p id="rcNote"></p><p class="rc-ref" id="rcRef"></p></div>
+  </article>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="lib.js"></script>
+<script src="resit.js"></script>
+</body></html>

@@ -1,0 +1,7 @@
+{
+  "name": "iq-pro-digital",
+  "version": "1.0.0",
+  "private": true,
+  "description": "IQ Pro Digital — kedai produk digital dengan affiliate & marketplace seller (Netlify + Supabase + ToyyibPay + Resend)",
+  "engines": { "node": ">=18" }
+}

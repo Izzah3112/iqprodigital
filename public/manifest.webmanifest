@@ -1,0 +1,27 @@
+{
+  "name": "IQ Pro Digital",
+  "short_name": "IQ Pro",
+  "description": "Kedai produk digital — game, pendidikan, e-book, template & pakej bundle. Beli, jual dan jana pendapatan.",
+  "lang": "ms",
+  "dir": "ltr",
+  "id": "./",
+  "start_url": "./index.html?utm_source=pwa",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0d0a2a",
+  "theme_color": "#120d33",
+  "categories": ["education", "shopping", "books"],
+  "icons": [
+    { "src": "img/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "img/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "img/icons/maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "img/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Kedai", "short_name": "Kedai", "url": "./index.html#produk", "icons": [{ "src": "img/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Akaun saya", "short_name": "Akaun", "url": "./akaun.html", "icons": [{ "src": "img/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Dashboard seller", "short_name": "Seller", "url": "./seller.html", "icons": [{ "src": "img/icons/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Dashboard affiliate", "short_name": "Affiliate", "url": "./affiliate.html", "icons": [{ "src": "img/icons/icon-192.png", "sizes": "192x192" }] }
+  ]
+}

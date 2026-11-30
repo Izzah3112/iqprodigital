@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<script src="i18n-en.js"></script>
+<script src="i18n.js"></script>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#120d33">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="IQ Pro">
+<link rel="apple-touch-icon" href="img/icons/apple-touch-icon.png">
+<script src="pwa.js" defer></script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Salinan perjanjian seller | IQ Pro Digital</title>
+<meta name="robots" content="noindex">
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="stylesheet" href="theme.css">
+</head>
+<body>
+<header class="site-header">
+<a class="brand brand-logo" href="index.html"><img src="img/logo.png" alt="IQ Pro Digital" width="360" height="64"></a>
+<nav><a href="seller.html">Dashboard seller</a><a href="index.html">Kedai</a></nav>
+<div class="header-actions"><a class="account-link" id="accountLink" href="akaun.html">Akaun</a></div>
+</header>
+<main class="page-main copy-main">
+  <div class="copy-bar"><a class="btn-sm" href="seller.html" id="backLink" data-goback>← Kembali</a><button class="btn-sm solid" type="button" onclick="print()">Cetak / simpan PDF</button></div>
+  <article class="card legal-doc copy-doc" id="doc" data-noi18n>
+    <div class="copy-head" id="copyHead"><p class="muted">Memuatkan salinan perjanjian…</p></div>
+    <div id="docBody"></div>
+    <footer class="copy-foot" id="copyFoot"></footer>
+  </article>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="lib.js"></script>
+<script src="agreement-fill.js"></script>
+<script src="salinan-perjanjian.js"></script>
+</body></html>

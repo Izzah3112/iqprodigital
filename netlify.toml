@@ -1,23 +1,43 @@
+# IQ Pro Digital — tetapan Netlify (jangan ubah kecuali anda tahu kesannya)
 [build]
   publish = "public"
   functions = "netlify/functions"
+  command = ""
 
 [functions]
   node_bundler = "esbuild"
 
-# ---------- Keselamatan (security headers) ----------
+# Tugas harian: matangkan komisen & hak seller, sediakan payout affiliate (16:15 UTC = 12:15 pagi waktu Malaysia)
+[functions."tugas-harian"]
+  schedule = "15 16 * * *"
+
 [[headers]]
   for = "/*"
   [headers.values]
-    X-Frame-Options = "DENY"
     X-Content-Type-Options = "nosniff"
     Referrer-Policy = "strict-origin-when-cross-origin"
-    Permissions-Policy = "camera=(), microphone=(), geolocation=()"
-    Strict-Transport-Security = "max-age=31536000; includeSubDomains"
-    Content-Security-Policy = "default-src 'self'; script-src 'self' https://cdn.jsdelivr.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: blob: https://*.supabase.co; connect-src 'self' https://*.supabase.co wss://*.supabase.co; frame-ancestors 'none'; base-uri 'self'; form-action 'self'"
+    X-Frame-Options = "SAMEORIGIN"
 
 [[headers]]
   for = "/admin.html"
   [headers.values]
-    Cache-Control = "no-store"
     X-Robots-Tag = "noindex, nofollow"
+    Cache-Control = "no-store"
+
+[[headers]]
+  for = "/config.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+# PWA: service worker mesti sentiasa versi terkini
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+    Service-Worker-Allowed = "/"
+
+[[headers]]
+  for = "/manifest.webmanifest"
+  [headers.values]
+    Content-Type = "application/manifest+json"
+    Cache-Control = "no-cache"

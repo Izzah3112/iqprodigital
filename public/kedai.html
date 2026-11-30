@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<script src="i18n-en.js"></script>
+<script src="i18n.js"></script>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#120d33">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="IQ Pro">
+<link rel="apple-touch-icon" href="img/icons/apple-touch-icon.png">
+<script src="pwa.js" defer></script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kedai seller | IQ Pro Digital</title>
+<meta name="description" content="Kedai produk digital di IQ Pro Digital.">
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="kedai.css">
+</head>
+<body class="store-page">
+<header class="site-header">
+<a class="brand brand-logo" href="index.html"><img src="img/logo.png" alt="IQ Pro Digital" width="360" height="64"></a>
+<nav><a href="index.html#produk">Produk</a><a href="seller.html">Jadi seller</a><a href="affiliate.html">Affiliate</a><a href="index.html#faq">FAQ</a></nav>
+<div class="header-actions"><a class="account-link" id="accountLink" href="akaun.html">Akaun</a><a class="cart-button cart-ic" href="index.html#checkout" aria-label="Troli" title="Troli"><svg class="cart-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 3.5h2.6l2.3 11.2a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.6-1.2l1.7-7.3H6.2"/><circle cx="9.5" cy="20" r="1.5"/><circle cx="17.5" cy="20" r="1.5"/></svg><span class="cart-count" id="cartCount" data-cart-count hidden>0</span></a></div>
+</header>
+
+<!-- Banner kedai -->
+<section class="st-cover" id="cover">
+  <div class="st-cover-art" aria-hidden="true"><i></i><i></i><i></i></div>
+</section>
+
+<main class="st-main">
+  <!-- Profil kedai -->
+  <section class="st-profile" id="profile">
+    <div class="st-logo" id="sLogo"><span class="st-skel"></span></div>
+    <div class="st-id">
+      <a class="back-btn light" href="index.html" data-goback><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Kembali</a>
+      <div class="st-crumbs"><a href="index.html">IQ Pro Digital</a> <span>›</span> <span>Kedai seller</span></div>
+      <h1 id="sName"><span class="st-skel w60"></span></h1>
+      <p class="st-tagline" id="sTag"></p>
+      <div class="st-stats" id="sStats"></div>
+    </div>
+    <div class="st-actions">
+      <button class="st-btn primary" type="button" id="shareBtn"><svg viewBox="0 0 24 24"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4"/></svg>Kongsi kedai</button>
+      <div class="st-socials" id="sSocials"></div>
+    </div>
+    <p class="st-about" id="sAbout" hidden></p>
+  </section>
+
+  <!-- Produk terlaris -->
+  <section class="st-hero-prod" id="bestBox" hidden></section>
+
+  <!-- Senarai produk -->
+  <section class="st-shelf" id="shelf">
+    <div class="st-shelf-head">
+      <h2 id="sCount">Produk</h2>
+      <div class="st-tools">
+        <label class="st-search"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" type="search" placeholder="Cari dalam kedai ini…" aria-label="Cari produk"></label>
+        <select id="sort" aria-label="Susun"><option value="new">Terbaru</option><option value="best">Paling laris</option><option value="low">Harga: rendah → tinggi</option><option value="high">Harga: tinggi → rendah</option></select>
+      </div>
+    </div>
+    <div class="st-cats" id="cats"></div>
+    <div class="lvl-filter st-lvl" id="lvlFilter" hidden><span class="lvl-label">Tahap</span><div class="lvl-chips" id="lvlChips"></div><select id="subjectSel" aria-label="Subjek"><option value="">Semua subjek</option></select></div>
+    <div class="st-grid" id="sGrid"></div>
+    <div class="st-empty" id="sEmpty" hidden><b>Tiada produk ditemui</b><span>Cuba carian lain atau pilih kategori "Semua".</span></div>
+  </section>
+
+  <!-- Jaminan -->
+  <section class="st-trust">
+    <div><b>🔒 Bayaran selamat</b><span>FPX & kad melalui ToyyibPay. Wang diuruskan oleh IQ Pro Digital.</span></div>
+    <div><b>⚡ Terus ke e-mel</b><span>License key & pautan produk dihantar sebaik bayaran berjaya.</span></div>
+    <div><b>💬 Sokongan pembeli</b><span>Masalah akses? IQ Pro Digital bantu selesaikan bersama seller.</span></div>
+  </section>
+
+  <section class="st-legal" id="sLegal" hidden></section>
+  <div class="st-cartbar" id="cartBar" hidden><span id="cartTxt"></span><a href="index.html#checkout">Bayar sekarang →</a></div>
+</main>
+
+<div class="st-404" id="notFound" hidden>
+  <div><b>Kedai tidak ditemui</b><p>Pautan mungkin salah, atau kedai ini tidak aktif lagi.</p><a class="st-btn primary" href="index.html#produk">Lihat semua produk</a></div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="lib.js"></script>
+<script src="product-detail.js"></script>
+<script src="kedai.js"></script>
+</body></html>

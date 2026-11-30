@@ -1,8 +1,8 @@
-// BijakDigital — halaman akaun pelanggan
+// IQ Pro Digital — halaman akaun pelanggan
 const { sb, ready, esc, rm, $, api, imageUrl, toast, iconSvg } = BD;
 const params = new URLSearchParams(location.search);
 const show = id => ["authCard", "dashboard", "demoCard"].forEach(x => ($("#" + x).hidden = x !== id));
-const forms = ["loginForm", "registerForm", "forgotForm", "resetForm"];
+const forms = ["loginForm", "registerForm", "forgotForm", "resetForm", "verifyBox"];
 const showForm = id => { forms.forEach(f => ($("#" + f).hidden = f !== id)); document.querySelectorAll("[data-tab]").forEach(b => b.classList.toggle("active", b.dataset.tab + "Form" === id)); };
 const busy = (form, on, label) => { const b = form.querySelector("[type=submit]"); b.disabled = on; if (label) b.textContent = label; };
 const DATE = new Intl.DateTimeFormat("ms-MY", { day: "numeric", month: "short", year: "numeric" });
@@ -11,24 +11,39 @@ let recovering = false;
 
 document.querySelectorAll("[data-tab]").forEach(b => b.addEventListener("click", () => showForm(b.dataset.tab + "Form")));
 $("#forgotBtn").addEventListener("click", () => showForm("forgotForm"));
-document.querySelector("[data-back]").addEventListener("click", () => showForm("loginForm"));
+if (params.get("lupa")) setTimeout(() => showForm("forgotForm"), 0);
+document.querySelectorAll("[data-back]").forEach(b => b.addEventListener("click", () => showForm("loginForm")));
+// E-mel belum disahkan → paparkan kotak pengesahan + butang hantar semula
+const redirect = () => location.origin + "/akaun.html" + (params.get("next") ? "?next=" + params.get("next") : "");
+const showVerify = email => { $("#vbEmail").textContent = email; $("#verifyBox").dataset.email = email; showForm("verifyBox"); };
+$("#vbResend").addEventListener("click", async e => {
+  const b = e.target; b.disabled = true;
+  const { error } = await sb.auth.resend({ type: "signup", email: $("#verifyBox").dataset.email, options: { emailRedirectTo: redirect() } });
+  toast(error ? (/rate|seconds|limit/i.test(error.message) ? "Tunggu sebentar sebelum menghantar semula (had keselamatan)." : error.message) : "E-mel pengesahan dihantar semula.", error ? "bad" : "good");
+  setTimeout(() => (b.disabled = false), 30000);
+});
 
 $("#loginForm").addEventListener("submit", async e => {
   e.preventDefault(); const f = e.target; busy(f, true, "Sedang log masuk…");
   const { error } = await sb.auth.signInWithPassword({ email: f.email.value.trim(), password: f.password.value });
   busy(f, false, "Log masuk");
-  if (error) toast(/Email not confirmed/i.test(error.message) ? "Sila sahkan e-mel anda dahulu (semak peti masuk)." : "E-mel atau kata laluan salah.", "bad");
+  if (error) { if (/Email not confirmed/i.test(error.message)) { showVerify(f.email.value.trim()); toast("Sila sahkan e-mel anda dahulu (semak peti masuk).", "bad"); } else toast("E-mel atau kata laluan salah.", "bad"); }
 });
 
 $("#registerForm").addEventListener("submit", async e => {
-  e.preventDefault(); const f = e.target; busy(f, true, "Sedang mendaftar…");
+  e.preventDefault(); const f = e.target;
+  if (f.email.value.trim().toLowerCase() !== f.email2.value.trim().toLowerCase()) { toast("E-mel tidak sama. Sila taip semula e-mel anda.", "bad"); f.email2.focus(); return; }
+  if (f.password.value !== f.password2.value) { toast("Kata laluan tidak sama. Sila taip semula.", "bad"); f.password2.focus(); return; }
+  busy(f, true, "Sedang mendaftar…");
   const { data, error } = await sb.auth.signUp({
     email: f.email.value.trim(), password: f.password.value,
-    options: { data: { full_name: f.full_name.value.trim(), phone: f.phone.value.trim() }, emailRedirectTo: location.origin + "/akaun.html" + (params.get("next") ? "?next=" + params.get("next") : "") },
+    options: { data: { full_name: f.full_name.value.trim(), phone: f.phone.value.trim() }, emailRedirectTo: redirect() },
   });
   busy(f, false, "Daftar akaun");
   if (error) { toast(/registered/i.test(error.message) ? "E-mel ini sudah didaftarkan. Sila log masuk." : error.message, "bad"); return; }
-  if (!data.session) { toast("Akaun dicipta. Semak e-mel anda untuk mengesahkan akaun.", "good"); showForm("loginForm"); }
+  // Supabase: e-mel yang sudah berdaftar dipulangkan tanpa identiti (untuk elak pendedahan akaun)
+  if (data.user && Array.isArray(data.user.identities) && !data.user.identities.length) { toast("E-mel ini sudah didaftarkan. Sila log masuk atau guna 'Lupa kata laluan'.", "bad"); showForm("loginForm"); return; }
+  if (!data.session) { toast("Akaun dicipta. Semak e-mel anda untuk mengesahkan akaun.", "good"); showVerify(f.email.value.trim()); f.reset(); }
 });
 
 $("#forgotForm").addEventListener("submit", async e => {
@@ -38,7 +53,9 @@ $("#forgotForm").addEventListener("submit", async e => {
 });
 
 $("#resetForm").addEventListener("submit", async e => {
-  e.preventDefault(); const f = e.target; busy(f, true);
+  e.preventDefault(); const f = e.target;
+  if (f.password.value !== f.password2.value) { toast("Kata laluan tidak sama. Sila taip semula.", "bad"); return; }
+  busy(f, true);
   const { error } = await sb.auth.updateUser({ password: f.password.value });
   busy(f, false);
   if (error) { toast(error.message, "bad"); return; }
@@ -62,8 +79,69 @@ $("#library").addEventListener("click", async e => {
     dl.disabled = false; dl.textContent = t;
   }
   const cp = e.target.closest("[data-copy]");
-  if (cp) { try { await navigator.clipboard.writeText(cp.dataset.copy); toast("License key disalin.", "good"); } catch { toast("Salin secara manual: " + cp.dataset.copy); } }
+  if (cp) { if (await BD.copyText(cp.dataset.copy)) toast("License key disalin.", "good"); else { toast("Salin secara manual: " + cp.dataset.copy); } }
 });
+
+// ---------- Ulasan produk ----------
+let rvMine = {}, rvUser = null;
+$("#library").addEventListener("click", e => {
+  const b = e.target.closest("[data-rv]"); if (!b) return;
+  const f = $("#rvForm"), r = rvMine[b.dataset.rv];
+  f.reset(); f.dataset.product = b.dataset.rv; $("#rvTitle").textContent = b.dataset.rvt;
+  if (r) { f.querySelector('[name=rating][value="' + r.rating + '"]').checked = true; f.body.value = r.body; }
+  $("#rvNote").hidden = !r; $("#rvDialog").showModal();
+});
+$("#rvDialog").addEventListener("click", e => { if (e.target.closest("[data-rvclose]")) $("#rvDialog").close(); });
+$("#rvForm").addEventListener("submit", async e => {
+  e.preventDefault(); const f = e.target, b = f.querySelector("[type=submit]");
+  const rating = Number((f.querySelector("[name=rating]:checked") || {}).value || 0);
+  if (!rating) { toast("Pilih bilangan bintang dahulu.", "bad"); return; }
+  b.disabled = true;
+  const { data, error } = await sb.rpc("review_submit", { p_product: f.dataset.product, p_rating: rating, p_body: f.body.value });
+  b.disabled = false;
+  if (error) { toast(error.message, "bad"); return; }
+  $("#rvDialog").close(); toast(data.message, "good");
+  const { data: { user } } = await sb.auth.getUser(); if (user) loadDashboard(user);
+});
+
+// ---- Kad profil (avatar, statistik) ----
+function renderProfileCard(user, prof, lib, orders, isAdmin) {
+  const name = (prof?.full_name || "").trim() || user.email.split("@")[0];
+  const ini = name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("") || "?";
+  $("#pAvatar").textContent = ini; $("#pShowName").textContent = name; $("#pShowEmail").textContent = user.email;
+  $("#pStatProd").textContent = (lib || []).length;
+  $("#pStatOrd").textContent = (orders || []).filter(o => o.status === "paid").length;
+  const sinceRaw = user.created_at || prof?.created_at;
+  const since = sinceRaw ? new Date(sinceRaw) : null;
+  $("#pStatSince").textContent = since ? new Intl.DateTimeFormat("ms-MY", { month: "short", year: "numeric" }).format(since) : "—";
+  $("#pBadges").innerHTML = isAdmin ? '<span class="acc-badge admin">🛠 Admin</span>' : "";
+  $("#licWarn").hidden = !(lib || []).length;   // amaran lesen dipaparkan sebaik sahaja pelanggan ada produk
+}
+// ---- Jana pendapatan: affiliate & seller (status ikut akaun) ----
+async function renderEarn() {
+  let r = null; try { const { data } = await sb.rpc("my_roles"); r = data; } catch {}
+  if (!r) return;
+  if (r.rate_pct) { $("#earnRate").textContent = r.rate_pct + "%"; $("#lwRate").textContent = r.rate_pct + "%"; }
+  const a = r.affiliate, s = r.seller, badges = [];
+  if (a) {
+    const ok = a.status === "active" && a.member;
+    $("#earnAffTxt").textContent = ok ? "Kod referral " + a.code + " aktif. Semak klik, jualan dan komisen anda." : a.status === "active" ? "Pendaftaran berjaya — bayar yuran keahlian untuk mengaktifkan kod anda." : a.status === "suspended" ? "Akaun affiliate digantung. Lihat butiran di dashboard." : "Permohonan affiliate anda sedang diproses.";
+    $("#earnAffGo").textContent = ok ? "Dashboard →" : a.status === "active" ? "Bayar →" : "Lihat →";
+    $("#earnAff").querySelector("b").textContent = "Dashboard affiliate";
+    $("#earnAff").classList.add("joined");
+    if (ok) badges.push('<span class="acc-badge aff">🔗 Affiliate · <span data-noi18n>' + esc(a.code) + "</span></span>");
+    if (ok) { $("#lwGo").textContent = "Buka dashboard affiliate →"; $("#lwGo").previousElementSibling.innerHTML = "💡 Anda affiliate — kongsi pautan kod <b data-noi18n>" + esc(a.code) + "</b> untuk jana pendapatan secara sah."; }
+  }
+  if (s) {
+    const ok = s.status === "active";
+    $("#earnSelTxt").textContent = ok ? "Kedai " + s.store_name + " aktif. Urus produk dan jualan anda." : s.status === "pending" ? "Permohonan kedai " + s.store_name + " sedang disemak admin." : s.status === "suspended" ? "Akaun seller digantung. Lihat butiran di dashboard." : "Permohonan seller tidak diluluskan.";
+    $("#earnSelGo").textContent = ok ? "Dashboard →" : "Lihat →";
+    $("#earnSel").querySelector("b").textContent = "Dashboard seller";
+    $("#earnSel").classList.add("joined");
+    if (ok) badges.push('<span class="acc-badge sel">🏪 Seller</span>');
+  }
+  if (badges.length) $("#pBadges").insertAdjacentHTML("beforeend", badges.join(""));
+}
 
 async function loadDashboard(user) {
   $("#pageTitle").textContent = "Akaun saya";
@@ -73,13 +151,23 @@ async function loadDashboard(user) {
     sb.from("profiles").select("full_name,phone").eq("id", user.id).maybeSingle(),
     sb.rpc("my_library"),
     sb.from("licenses").select("license_key,status,product_id").eq("user_id", user.id),
-    sb.from("orders").select("id,order_no,created_at,total_sen,status,order_items(title)").eq("user_id", user.id).order("created_at", { ascending: false }),
+    sb.from("orders").select("id,order_no,created_at,total_sen,status,order_items(product_id,title,kind)").eq("user_id", user.id).order("created_at", { ascending: false }),
     sb.from("admins").select("user_id").eq("user_id", user.id),
   ]);
   $("#pName").value = prof?.full_name || ""; $("#pPhone").value = prof?.phone || "";
   $("#adminLink").hidden = !(adm && adm.length);
+  renderProfileCard(user, prof, lib, orders, adm && adm.length);
+  renderEarn();
 
   const keys = {}; (lic || []).forEach(l => (keys[l.product_id] = keys[l.product_id] || []).push(l));
+  // Ulasan: hanya produk yang dibeli (pesanan dibayar) boleh diulas
+  const bought = new Set(); (orders || []).filter(o => o.status === "paid").forEach(o => o.order_items.forEach(i => i.product_id && bought.add(i.product_id)));
+  const { data: myRv } = await sb.rpc("my_reviews"); rvMine = {}; (myRv || []).forEach(r => (rvMine[r.product_id] = r));
+  const rvBtn = p => {
+    if (!bought.has(p.id)) return "";
+    const r = rvMine[p.id], st = r ? { pending: "⏳ Menunggu kelulusan", approved: "✓ Dipaparkan", hidden: "Tidak dipaparkan" }[r.status] : "";
+    return '<button class="btn-sm' + (r ? "" : " rv-cta") + '" type="button" data-rv="' + esc(p.id) + '" data-rvt="' + esc(p.title) + '">' + (r ? BD.stars(r.rating) + " Edit ulasan" : "⭐ Beri ulasan") + "</button>" + (r ? '<small class="rv-st">' + st + "</small>" : "");
+  };
   const items = (lib || []).filter(p => p.kind !== "bundle" || p.file_path);
   $("#library").innerHTML = items.length ? items.map(p => {
     const img = imageUrl(p.image_path);
@@ -89,17 +177,87 @@ async function loadDashboard(user) {
     const actions = [
       p.file_path ? '<button class="btn-sm solid" type="button" data-dl="' + esc(p.id) + '">Muat turun</button>' : "",
       p.kind === "license" && p.app_url ? '<a class="btn-sm" href="' + esc(p.app_url) + '" target="_blank" rel="noopener">Buka produk</a>' : "",
+      rvBtn(p),
     ].join("");
-    return '<div class="lib-item"><div class="lib-thumb" style="--c:' + esc(p.color) + '">' + (img ? '<img src="' + esc(img) + '" alt="">' : iconSvg(p.icon)) + "</div>" +
-      "<div><h3>" + esc(p.title) + '</h3><div class="muted">' + (p.kind === "license" ? "App berlesen — satu key, satu peranti pada satu masa" : esc(p.file_name || "Fail digital")) + "</div>" + ks + "</div>" +
+    return '<div class="lib-item"><div class="lib-thumb" style="--c:' + esc(p.color) + '">' + (img ? BD.photoHtml(img, p.title) : iconSvg(p.icon)) + "</div>" +
+      "<div><h3>" + esc(p.title) + '</h3>' + (p.via_membership ? '<span class="pill approved" style="margin-bottom:4px">Akses keahlian affiliate · hingga ' + DATE.format(new Date(p.membership_expires_at)) + "</span>" : "") + '<div class="muted">' + (p.kind === "license" ? "App berlesen — satu key, satu peranti pada satu masa" : esc(p.file_name || "Fail digital")) + "</div>" + ks + "</div>" +
       '<div class="lib-actions">' + (actions || '<span class="muted">Fail akan tersedia tidak lama lagi</span>') + "</div></div>";
   }).join("") : '<div class="empty-box">Belum ada produk. <a class="link-btn" href="index.html#produk">Lihat koleksi</a></div>';
 
   $("#orders").innerHTML = (orders || []).length ? orders.map(o =>
     "<tr><td><b>" + esc(o.order_no) + "</b></td><td>" + DATE.format(new Date(o.created_at)) + "</td><td>" + esc(o.order_items.map(i => i.title).join(", ")) +
-    "</td><td>" + rm(o.total_sen) + '</td><td><span class="pill ' + o.status + '">' + (STATUS[o.status] || o.status) + "</span></td></tr>").join("")
+    "</td><td>" + rm(o.total_sen) + '</td><td><span class="pill ' + o.status + '">' + (STATUS[o.status] || o.status) + "</span>" + (["paid", "refunded"].includes(o.status) ? '<br><a class="link-btn" href="resit.html?order=' + o.id + '">Resit</a>' : "") +
+    (["paid", "refunded"].includes(o.status) && o.order_items.some(i => i.product_id) ? '<br><button type="button" class="link-btn" data-cp-new="' + esc(o.id) + '">Buat aduan</button>' : "") + "</td></tr>").join("")
     : '<tr><td colspan="5" class="muted">Tiada pesanan lagi.</td></tr>';
+  cpOrders = orders || [];
+  loadComplaints();
 }
+
+// ---------- Aduan pelanggan ----------
+let cpOrders = [], cpRows = [], cpOpenId = null;
+const cpItem = c => '<button type="button" class="cp-item" data-cp="' + esc(c.id) + '"><div><h4>' + esc(c.product_title) + '</h4><div class="muted">' + esc(c.ref_no) + " · " + esc(c.type_label) +
+  " · " + DATE.format(new Date(c.created_at)) + '</div></div><div class="cp-side">' + Aduan.pill(c) + '<span class="muted">' + (c.messages.length) + " mesej</span></div></button>";
+async function loadComplaints() {
+  const { data, error } = await sb.rpc("my_complaints");
+  if (error) { $("#cpList").innerHTML = '<div class="empty-box">' + esc(error.message) + "</div>"; return; }
+  cpRows = data || [];
+  $("#cpList").innerHTML = cpRows.length ? cpRows.map(cpItem).join("") : '<div class="empty-box">Tiada aduan. Semoga semua produk anda berfungsi dengan baik 🙂</div>';
+  if (cpOpenId && $("#cpView").open) openComplaint(cpOpenId);
+}
+function openComplaint(id) {
+  const c = cpRows.find(x => x.id === id); if (!c) return; cpOpenId = id;
+  $("#cpvTitle").textContent = "Aduan " + c.ref_no;
+  const done = c.status === "closed";
+  $("#cpvBody").innerHTML = '<div class="cp-head">' + Aduan.pill(c) + "<span><b>" + esc(c.product_title) + '</b></span><span class="muted">Pesanan ' + esc(c.order_no || "") + " · " + esc(c.type_label) + "</span></div>" +
+    (c.status === "referred" ? '<p class="cp-note" style="margin:0">Aduan anda telah dirujuk kepada seller produk ini. Seller perlu membalas dalam 2 hari bekerja.</p>' : "") +
+    (c.status === "resolved" ? '<p class="cp-note" style="margin:0">Aduan ini ditanda selesai' + (c.resolution ? ": " + esc(c.resolution) : ".") + " Masih ada masalah? Balas di bawah untuk buka semula.</p>" : "") +
+    Aduan.thread(c, "customer") +
+    (done ? '<p class="muted" style="margin:0">Aduan ini telah ditutup. Jika ada masalah baharu, buat aduan baharu daripada Sejarah pembelian.</p>'
+      : '<form class="cp-reply" id="cpReplyForm"><label class="field"><span>Balasan anda</span><textarea name="body" required maxlength="3000" placeholder="Tulis maklumat tambahan atau balasan…"></textarea></label>' +
+        '<div class="row"><input type="file" name="files" accept="image/*,application/pdf" multiple><button class="button primary" type="submit">Hantar balasan</button></div></form>');
+  if (!$("#cpView").open) $("#cpView").showModal();
+  const t = $("#cpvBody .cp-thread"); if (t) t.scrollTop = t.scrollHeight;
+}
+document.addEventListener("click", e => {
+  const n = e.target.closest("[data-cp-new]");
+  if (n) {
+    const o = cpOrders.find(x => x.id === n.dataset.cpNew); if (!o) return;
+    const f = $("#cpNewForm"); f.reset(); f.dataset.order = o.id; $("#cpOrderNo").textContent = o.order_no;
+    const open = cpRows.filter(c => c.order_id === o.id && !["resolved", "closed"].includes(c.status)).map(c => c.product_id);
+    f.product.innerHTML = o.order_items.filter(i => i.product_id).map(i => '<option value="' + esc(i.product_id) + '"' + (open.includes(i.product_id) ? " disabled" : "") + ">" + esc(i.title) + (open.includes(i.product_id) ? " (aduan sedang dibuka)" : "") + "</option>").join("");
+    const first = [...f.product.options].find(x => !x.disabled);
+    if (!first) { const c = cpRows.find(x => x.order_id === o.id && !["resolved", "closed"].includes(x.status)); toast("Pesanan ini sudah ada aduan terbuka — sila balas di situ."); if (c) openComplaint(c.id); return; }
+    first.selected = true;
+    $("#cpNew").showModal(); return;
+  }
+  const v = e.target.closest("[data-cp]"); if (v) { openComplaint(v.dataset.cp); return; }
+  if (e.target.closest("[data-cclose]")) e.target.closest("dialog").close();
+});
+$("#cpView").addEventListener("close", () => { cpOpenId = null; });
+$("#cpNewForm").addEventListener("submit", async e => {
+  e.preventDefault(); const f = e.target, b = f.querySelector("[type=submit]");
+  if (!f.product.value || f.product.selectedOptions[0]?.disabled) { toast("Pilih produk yang belum ada aduan terbuka.", "bad"); return; }
+  b.disabled = true; b.textContent = "Menghantar…";
+  try {
+    const files = await Aduan.upload(f.files);
+    const { data, error } = await sb.rpc("complaint_create", { p_order: f.dataset.order, p_product: f.product.value, p_type: f.ctype.value, p_body: f.body.value, p_files: files });
+    if (error) throw new Error(error.message);
+    $("#cpNew").close(); toast(data.message, "good"); await loadComplaints();
+    const c = cpRows.find(x => x.ref_no === data.ref_no); if (c) openComplaint(c.id);
+    document.getElementById("cpCard").scrollIntoView({ behavior: "smooth", block: "start" });
+  } catch (err) { toast(err.message, "bad"); }
+  b.disabled = false; b.textContent = "Hantar aduan";
+});
+$("#cpvBody").addEventListener("submit", async e => {
+  if (e.target.id !== "cpReplyForm") return;
+  e.preventDefault(); const f = e.target, b = f.querySelector("[type=submit]"); b.disabled = true;
+  try {
+    const files = await Aduan.upload(f.files);
+    const { error } = await sb.rpc("complaint_reply", { p_id: cpOpenId, p_body: f.body.value, p_files: files });
+    if (error) throw new Error(error.message);
+    toast("Balasan dihantar.", "good"); await loadComplaints();
+  } catch (err) { toast(err.message, "bad"); b.disabled = false; }
+});
 
 async function render() {
   if (!ready) { show("demoCard"); return; }
@@ -107,6 +265,8 @@ async function render() {
   const s = await BD.session();
   if (!s) { show("authCard"); return; }
   if (params.get("next") === "checkout") { location.href = "index.html#checkout"; return; }
+  if (params.get("next") === "affiliate") { location.href = "affiliate.html"; return; }
+  if (params.get("next") === "seller") { location.href = "seller.html"; return; }
   show("dashboard");
   loadDashboard(s.user);
 }

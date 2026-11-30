@@ -1,7 +1,18 @@
-// Shared browser helpers for every BijakDigital page.
+// Shared browser helpers for every IQ Pro Digital page.
 window.BD = (() => {
   const C = window.BD_CONFIG || {};
   const ready = !!(C.supabaseUrl && C.supabaseAnonKey && window.supabase);
+  // ---- Log keluar automatik selepas 1 jam tiada aktiviti ----
+  // Dibuat SEBELUM client Supabase dicipta supaya sesi lama tidak sempat digunakan oleh halaman.
+  const IDLE_KEY = "iq_last_active", IDLE_MS = 60 * 60 * 1000;
+  try {
+    const last = +localStorage.getItem(IDLE_KEY) || 0;
+    if (last && Date.now() - last > IDLE_MS) {
+      const keys = Object.keys(localStorage).filter(k => /^sb-.*-auth-token/.test(k) || k === "mocksess");
+      if (keys.length) { keys.forEach(k => localStorage.removeItem(k)); sessionStorage.setItem("iq_idle_out", "1"); }
+    }
+    localStorage.setItem(IDLE_KEY, String(Date.now()));
+  } catch {}
   const sb = ready ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey) : null;
 
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -28,9 +39,23 @@ window.BD = (() => {
     return data;
   }
 
-  const imageUrl = path => path && C.supabaseUrl
-    ? C.supabaseUrl + "/storage/v1/object/public/product-images/" + path.split("/").map(encodeURIComponent).join("/")
+  const imageUrl = path => !path ? "" : (window.__demoImageUrl && window.__demoImageUrl(path)) ||
+    (C.supabaseUrl && !/demo\.supabase\.co/.test(C.supabaseUrl) ? C.supabaseUrl + "/storage/v1/object/public/product-images/" + path.split("/").map(encodeURIComponent).join("/") : "");
+
+  // Gambar produk: penuh tanpa terpotong (contain) atas latar kabur gambar yang sama — cantik untuk semua saiz (potret, lebar, persegi)
+  const photoHtml = (url, alt) => url
+    ? '<span class="photo-bg" style="background-image:url(&quot;' + esc(url) + '&quot;)" aria-hidden="true"></span><img class="photo-fit" src="' + esc(url) + '" alt="' + esc(alt || "") + '" loading="lazy" decoding="async" onerror="this.parentNode.classList.add(\'photo-broken\')">'
     : "";
+
+  // Borang produk (admin & seller): isi pilihan tahap & subjek, baca nilai
+  function fillLevelPickers(form, p) {
+    const box = form.querySelector("[data-lvl-pick]"), sel = form.querySelector("[data-subject-pick]"); if (!box) return;
+    const on = new Set(levelsOf(p || {}));
+    box.innerHTML = LEVELS.map(x => '<label class="check"><input type="checkbox" name="levels" value="' + x.k + '"' + (on.has(x.k) ? " checked" : "") + "> " + esc(x.l) + "</label>").join("");
+    sel.innerHTML = '<option value="">— Tiada / tidak berkaitan —</option>' + SUBJECTS.map(s => "<option" + (p && p.subject === s ? " selected" : "") + ">" + esc(s) + "</option>").join("") +
+      (p && p.subject && !SUBJECTS.includes(p.subject) ? "<option selected>" + esc(p.subject) + "</option>" : "");
+  }
+  const readLevels = form => [...form.querySelectorAll("[name=levels]:checked")].map(i => i.value);
 
   // ---- price helpers (display only; server recalculates at checkout) ----
   const onSale = p => p.sale_price_sen != null && p.sale_price_sen < p.price_sen && (!p.sale_ends_at || new Date(p.sale_ends_at) > new Date());
@@ -40,9 +65,28 @@ window.BD = (() => {
   const CART_KEY = "bd_cart_v1";
   const cart = {
     get() { try { return JSON.parse(localStorage.getItem(CART_KEY)) || []; } catch { return []; } },
-    set(items) { try { localStorage.setItem(CART_KEY, JSON.stringify(items)); } catch {} },
+    set(items) { try { localStorage.setItem(CART_KEY, JSON.stringify(items)); } catch {} syncCartBadge(); },
     clear() { this.set([]); },
   };
+
+  // ---- ikon troli: bulatan bilangan item (semua halaman) ----
+  function syncCartBadge() {
+    const n = cart.get().length;
+    document.querySelectorAll("[data-cart-count]").forEach(b => { b.textContent = n; b.hidden = !n; });
+    document.querySelectorAll(".cart-ic").forEach(b => b.setAttribute("aria-label", n ? "Troli (" + n + " item)" : "Troli kosong"));
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", syncCartBadge); else setTimeout(syncCartBadge);
+  window.addEventListener("storage", e => { if (e.key === CART_KEY) syncCartBadge(); });
+
+  // ---- butang Kembali: balik ke halaman sebelum (dalam website), jika tiada → pautan asal ----
+  document.addEventListener("click", e => {
+    const a = e.target.closest("[data-goback]"); if (!a || a.hasAttribute("data-admin-back") && a.dataset.handled) return;
+    if (e.defaultPrevented) return;
+    try {
+      const ref = document.referrer ? new URL(document.referrer) : null;
+      if (ref && ref.origin === location.origin && ref.pathname !== location.pathname && history.length > 1) { e.preventDefault(); history.back(); }
+    } catch {}
+  });
 
   // ---- toast ----
   function toast(msg, type = "info") {
@@ -82,6 +126,194 @@ window.BD = (() => {
   const iconSvg = name => '<svg viewBox="0 0 48 48" aria-hidden="true">' + (ICONS[name] || ICONS.worksheet) + "</svg>";
 
   const KIND_TAG = { download: "FAIL DIGITAL", license: "APP + LICENSE", bundle: "PAKEJ BUNDLE" };
+  // Kategori koleksi (satu senarai untuk kedai, seller & admin)
+  const CATEGORIES = ["Game", "Pendidikan", "E-book", "Template", "Pakej Bundle"];
+  // Tahap pendidikan (boleh lebih daripada satu) & subjek (ikut istilah buku teks KSSR/KSSM)
+  const LEVELS = [
+    { k: "prasekolah", l: "Prasekolah / Tadika", s: "Prasekolah" },
+    { k: "rendah", l: "Sekolah Rendah", s: "Tahun 1–6" },
+    { k: "menengah", l: "Sekolah Menengah", s: "Tingkatan 1–5" },
+    { k: "prau", l: "Pra-U / Universiti", s: "Pra-U & IPT" },
+    { k: "dewasa", l: "Dewasa / Umum", s: "Dewasa" },
+  ];
+  const SUBJECTS = ["Bahasa Melayu", "Bahasa Inggeris", "Matematik", "Sains", "Sejarah", "Geografi", "Pendidikan Islam", "Pendidikan Moral",
+    "Bahasa Arab", "Bahasa Cina", "Bahasa Tamil", "Reka Bentuk dan Teknologi", "Teknologi Maklumat dan Komunikasi", "Asas Sains Komputer",
+    "Pendidikan Jasmani dan Kesihatan", "Pendidikan Seni Visual", "Pendidikan Muzik", "Matematik Tambahan", "Fizik", "Kimia", "Biologi",
+    "Prinsip Perakaunan", "Ekonomi", "Perniagaan", "Kemahiran Hidup", "Pelbagai subjek"];
+  const levelsOf = p => (Array.isArray(p.levels) ? p.levels : []).filter(k => LEVELS.some(x => x.k === k));
+  const levelTags = p => levelsOf(p).map(k => LEVELS.find(x => x.k === k).s);
+  const catOf = p => p.kind === "bundle" ? "Pakej Bundle" : (CATEGORIES.includes(p.category) ? p.category : "Pendidikan");
 
-  return { C, ready, sb, esc, rm, $, session, api, imageUrl, onSale, priceOf, cart, toast, syncAccountLink, ICONS, ICON_NAMES, iconSvg, KIND_TAG };
+  // ---- salin teks: Clipboard API, dengan sandaran untuk iOS lama / http ----
+  async function copyText(text) {
+    try { if (navigator.clipboard && window.isSecureContext) { await navigator.clipboard.writeText(text); return true; } } catch {}
+    try {
+      const t = document.createElement("textarea");
+      t.value = text; t.setAttribute("readonly", ""); t.style.cssText = "position:fixed;top:0;left:0;opacity:0;font-size:16px";
+      document.body.appendChild(t); t.select(); t.setSelectionRange(0, text.length);
+      const ok = document.execCommand("copy"); t.remove(); return ok;
+    } catch { return false; }
+  }
+
+  // ---- <dialog> sandaran untuk Safari < 15.4 / browser lama ----
+  if (typeof HTMLDialogElement === "undefined" || !HTMLDialogElement.prototype.showModal) {
+    document.documentElement.classList.add("no-dialog");
+    document.addEventListener("DOMContentLoaded", () => document.querySelectorAll("dialog").forEach(d => {
+      d.showModal = () => { d.setAttribute("open", ""); document.body.style.overflow = "hidden"; };
+      d.close = () => { d.removeAttribute("open"); document.body.style.overflow = ""; };
+    }));
+  }
+
+  // ---- referral (?ref=KOD) — disimpan 30 hari. Kod yang dimasukkan semasa checkout menentukan pemilik jualan. ----
+  const REF_KEY = "bd_ref_v1";
+  const cleanCode = c => String(c || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 20);
+  const ref = {
+    get() { try { const r = JSON.parse(localStorage.getItem(REF_KEY)); if (r && Date.now() - r.at < 30 * 864e5) return r.code; } catch {} return ""; },
+    set(code) { try { localStorage.setItem(REF_KEY, JSON.stringify({ code: cleanCode(code), at: Date.now() })); } catch {} },
+  };
+  (() => {
+    const code = cleanCode(new URLSearchParams(location.search).get("ref"));
+    if (!code) return;
+    ref.set(code);
+    let seen = null; try { seen = sessionStorage.getItem("bd_click_" + code); } catch {}
+    if (!seen && sb) { sb.rpc("track_click", { p_code: code }); try { sessionStorage.setItem("bd_click_" + code, "1"); } catch {} }
+  })();
+
+  // ---- pecahan komisen affiliate setiap item (produk kedai vs produk seller) ----
+  function comBreakdown(c) {
+    if (!c || !Array.isArray(c.items) || !c.items.length || c.amount_sen < 0) return "";
+    return '<div class="com-items">' + c.items.map(i => '<div class="ci' + (i.closed ? " off" : "") + '"><span>' + esc(i.title) +
+      '<small>' + (i.seller_name ? "Seller: " + esc(i.seller_name) : "Produk IQ Pro Digital") + (i.closed ? " · tidak dibuka kepada affiliate" : "") + "</small></span><span class=\"ci-calc\">" +
+      (i.closed ? rm(i.net_sen) + " × 0%" : rm(i.net_sen) + " × " + i.rate_pct + "%") + "</span><b>" + rm(i.amount_sen) + "</b></div>").join("") + "</div>";
+  }
+
+  return { comBreakdown, C, ready, sb, esc, rm, $, session, api, imageUrl, photoHtml, onSale, priceOf, cart, toast, syncAccountLink, ICONS, ICON_NAMES, iconSvg, KIND_TAG, CATEGORIES, catOf, LEVELS, SUBJECTS, levelsOf, levelTags, fillLevelPickers, readLevels, ref, cleanCode, copyText };
+})();
+
+// ---- Animated brand logo: wrap header/footer/admin logos with shine + pixel sparks ----
+document.querySelectorAll(".brand-logo > img, .logo-big > img").forEach(img => {
+  if (img.parentElement.classList.contains("logo-anim")) return;
+  const w = document.createElement("span"); w.className = "logo-anim";
+  w.style.setProperty("--logo-src", 'url("' + img.getAttribute("src") + '")');
+  img.replaceWith(w); w.appendChild(img);
+  w.insertAdjacentHTML("beforeend", '<span class="logo-shine" aria-hidden="true"></span><span class="logo-px p1"></span><span class="logo-px p2"></span><span class="logo-px p3"></span>');
+});
+
+// ---- Splash intro (index only): once per browser session, click to skip ----
+(() => {
+  const sp = document.getElementById("splash"); if (!sp) return;
+  let seen = false; try { seen = sessionStorage.getItem("iq_splash") === "1" && !/[?&]intro/.test(location.search); sessionStorage.setItem("iq_splash", "1"); } catch {}
+  if (seen || matchMedia("(prefers-reduced-motion: reduce)").matches) { sp.remove(); return; }
+  document.documentElement.classList.add("splash-on");
+  const done = () => { sp.classList.add("out"); document.documentElement.classList.remove("splash-on"); setTimeout(() => sp.remove(), 700); };
+  sp.addEventListener("click", done);
+  setTimeout(done, 2600);
+})();
+
+// ---- Tanda * merah pada semua ruangan wajib (required) — automatik, termasuk borang yang dijana JavaScript ----
+(() => {
+  const SEL = "input[required]:not([type=hidden]),select[required],textarea[required]";
+  const holder = el => {
+    const lab = el.closest("label.check-line, label.check, label.doc-up, .field");
+    if (!lab || lab.querySelector(".req-dot")) return null;
+    if (lab.matches(".check-line, .check")) return lab.querySelector(":scope > span") || lab;
+    return lab.querySelector(":scope > span, :scope > b");
+  };
+  function mark() {
+    document.querySelectorAll(".req-star:not(.manual)").forEach(s => {
+      if (s.closest(".req-legend")) return;
+      const lab = s.closest("label.check-line, label.check, label.doc-up, .field");
+      if (!lab || !lab.querySelector(SEL)) s.remove();
+    });
+    document.querySelectorAll(SEL).forEach(el => {
+      if (el.type === "radio" || el.closest("[data-noreq]")) return;
+      const h = holder(el); if (!h || h.querySelector(".req-star")) return;
+      const st = document.createElement("b"); st.className = "req-star"; st.textContent = "*"; st.title = "Wajib diisi"; st.setAttribute("aria-hidden", "true");
+      const hint = h.querySelector(":scope > .hint");
+      if (hint) h.insertBefore(st, hint); else if (h.matches("label")) h.appendChild(st); else h.appendChild(st);
+    });
+    document.querySelectorAll("form").forEach(f => {
+      if (f.querySelector(".req-legend") || f.querySelectorAll(SEL).length < 3 || f.closest("[data-noreq]")) return;
+      const p = document.createElement("p"); p.className = "req-legend"; p.innerHTML = '<b class="req-star">*</b> Wajib diisi';
+      const host = f.querySelector(".sheet-body") || f; host.insertBefore(p, host.firstChild);
+    });
+  }
+  let q = 0; const run = () => { if (q) return; q = requestAnimationFrame(() => { q = 0; mark(); }); };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", run); else run();
+  new MutationObserver(muts => { if (muts.some(m => !(m.target.classList && m.target.classList.contains("req-star")))) run(); })
+    .observe(document.documentElement, { subtree: true, childList: true, attributes: true, attributeFilter: ["required"] });
+})();
+
+// ---- Kotak pengesahan (ganti confirm() pelayar) → Promise<boolean> ----
+BD.confirmBox = (title, html, okLabel = "Ya", danger = true) => new Promise(res => {
+  const d = document.createElement("dialog"); d.className = "sheet confirm-box"; d.style.width = "min(460px,calc(100% - 24px))";
+  d.innerHTML = '<div class="sheet-head"><h2></h2><button type="button" data-x aria-label="Tutup">✕</button></div><div class="sheet-body"></div>' +
+    '<div class="sheet-foot"><button class="btn-sm" type="button" data-x>Batal</button><button class="button ' + (danger ? "danger-solid" : "primary") + '" type="button" data-ok></button></div>';
+  d.querySelector("h2").textContent = title; d.querySelector(".sheet-body").innerHTML = html; d.querySelector("[data-ok]").textContent = okLabel;
+  let v = false;
+  d.addEventListener("click", e => { if (e.target.closest("[data-ok]")) { v = true; d.close(); } else if (e.target.closest("[data-x]")) d.close(); });
+  d.addEventListener("close", () => { d.remove(); res(v); });
+  document.body.appendChild(d); d.showModal();
+});
+
+// ---- E-mel belum disahkan: amaran sebelum isi borang pendaftaran seller / affiliate ----
+BD.checkEmailConfirmed = async form => {
+  if (!form || form.dataset.emailChecked) return true;
+  if (!(await BD.session())) return true;   // pelawat (daftar sekali jalan) — e-mel disahkan selepas mendaftar
+  const { data, error } = await BD.sb.rpc("my_email_confirmed");
+  if (error || data !== false) return true;
+  form.dataset.emailChecked = "1";
+  const w = document.createElement("div"); w.className = "warn-box"; w.style.marginBottom = "14px";
+  w.innerHTML = "<b>E-mel anda belum disahkan.</b> Klik pautan pengesahan yang dihantar ke e-mel anda semasa mendaftar akaun, kemudian muat semula halaman ini. Pendaftaran tidak boleh dihantar sebelum e-mel disahkan.";
+  form.prepend(w); form.querySelectorAll("[type=submit]").forEach(b => (b.disabled = true));
+  return false;
+};
+
+// ---- Papar e-mel akaun (log masuk) dalam borang permohonan seller / affiliate ----
+BD.fillAcctEmail = async () => {
+  const s = await BD.session(); const em = s?.user?.email || "";
+  document.querySelectorAll("[data-acct-email] input").forEach(i => (i.value = em));
+};
+
+// ---- Aktiviti pengguna (untuk log keluar automatik 1 jam) + "Log masuk sebagai …" ----
+(() => {
+  const KEY = "iq_last_active", LIMIT = 60 * 60 * 1000;
+  let lastWrite = 0;
+  const touch = () => { const n = Date.now(); if (n - lastWrite < 30000) return; lastWrite = n; try { localStorage.setItem(KEY, String(n)); } catch {} };
+  ["click", "keydown", "scroll", "touchstart", "mousemove"].forEach(ev => addEventListener(ev, touch, { passive: true }));
+  document.addEventListener("visibilitychange", async () => {
+    if (document.visibilityState !== "visible") return;
+    let last = 0; try { last = +localStorage.getItem(KEY) || 0; } catch {}
+    if (last && Date.now() - last > LIMIT && (await BD.session())) return idleOut();
+    touch();
+  });
+  setInterval(async () => {
+    let last = 0; try { last = +localStorage.getItem(KEY) || 0; } catch {}
+    if (last && Date.now() - last > LIMIT && (await BD.session())) idleOut();
+  }, 60000);
+  async function idleOut() {
+    try { await BD.sb.auth.signOut(); } catch {}
+    try { localStorage.removeItem("mocksess"); sessionStorage.setItem("iq_idle_out", "1"); } catch {}
+    location.reload();
+  }
+  const notice = () => { try { if (sessionStorage.getItem("iq_idle_out")) { sessionStorage.removeItem("iq_idle_out"); BD.toast("Anda telah dilog keluar secara automatik kerana tiada aktiviti selama 1 jam. Sila log masuk semula.", "bad"); } } catch {} };
+
+  // Bar kecil "Log masuk sebagai …" supaya pengguna tahu akaun mana yang sedang digunakan pada peranti ini
+  async function whoBar() {
+    const boxes = document.querySelectorAll("[data-whobar]"); if (!boxes.length) return;
+    const s = await BD.session();
+    boxes.forEach(b => {
+      if (!s) { b.hidden = true; return; }
+      b.hidden = false;
+      b.innerHTML = '<span>👤 Log masuk sebagai <b data-noi18n>' + BD.esc(s.user.email) + '</b></span><span class="wb-note">Bukan anda?</span><button class="btn-sm" type="button" data-wb-out>Log keluar</button>';
+    });
+  }
+  document.addEventListener("click", async e => {
+    if (!e.target.closest("[data-wb-out]")) return;
+    try { await BD.sb.auth.signOut(); } catch {}
+    try { localStorage.removeItem("mocksess"); } catch {}
+    location.reload();
+  });
+  const init = () => { notice(); whoBar(); };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();

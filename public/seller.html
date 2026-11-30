@@ -1,0 +1,363 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<script src="i18n-en.js"></script>
+<script src="i18n.js"></script>
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#120d33">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="IQ Pro">
+<link rel="apple-touch-icon" href="img/icons/apple-touch-icon.png">
+<script src="pwa.js" defer></script>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Jadi seller | IQ Pro Digital</title>
+<meta name="description" content="Jual produk digital anda di IQ Pro Digital. Daftar percuma — e-book, lembaran kerja, template, game, kursus dan banyak lagi.">
+<link rel="icon" type="image/png" href="img/favicon.png">
+<link rel="stylesheet" href="theme.css">
+<link rel="stylesheet" href="admin.css">
+</head>
+<body>
+<header class="site-header">
+<a class="brand brand-logo" href="index.html"><img src="img/logo.png" alt="IQ Pro Digital" width="360" height="64"></a>
+<nav><a href="index.html#produk">Produk</a><a href="seller.html">Jadi seller</a><a href="affiliate.html">Affiliate</a><a href="index.html#faq">FAQ</a></nav>
+<div class="header-actions"><a class="account-link" id="accountLink" href="akaun.html">Akaun</a><a class="cart-button cart-ic" href="index.html#checkout" aria-label="Troli" title="Troli"><svg class="cart-svg" viewBox="0 0 24 24" aria-hidden="true"><path d="M2.5 3.5h2.6l2.3 11.2a1.6 1.6 0 0 0 1.6 1.3h8.7a1.6 1.6 0 0 0 1.6-1.2l1.7-7.3H6.2"/><circle cx="9.5" cy="20" r="1.5"/><circle cx="17.5" cy="20" r="1.5"/></svg><span class="cart-count" data-cart-count hidden>0</span></a></div>
+</header>
+<section class="page-hero"><a class="back-btn" href="index.html" data-goback><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>Kembali</a><h1 id="pageTitle">Jual produk digital anda di IQ Pro Digital</h1><p id="pageSub">Daftar percuma. Anda tetapkan harga, kami uruskan pembayaran, license key dan penghantaran kepada pelanggan.</p></section>
+<main class="page-main">
+<div class="who-bar" data-whobar hidden></div>
+<div class="misi-strip"><span class="misi-tag">Misi kami untuk seller</span><p>Tempat mudah untuk jual hasil kreativiti anda.</p><a href="tentang.html">Visi &amp; misi IQ Pro Digital →</a></div>
+
+<!-- Pitch: dipaparkan kepada semua yang belum menjadi seller -->
+<section class="seller-pitch" id="vPitch" hidden>
+  <div class="pitch-grid">
+    <div class="pitch-card"><b>RM0</b><span>Yuran pendaftaran</span><small>Tiada yuran bulanan atau tahunan.</small></div>
+    <div class="pitch-card"><b id="pKeep">75%</b><span>Hasil jualan untuk anda</span><small>Komisen platform <span id="pRate">25%</span>, hanya bila produk terjual.</small></div>
+    <div class="pitch-card"><b>Affiliate</b><span>Pasukan promosi siap ada</span><small>Pilih sendiri produk & kadar komisen affiliate.</small></div>
+    <div class="pitch-card"><b>Bulanan</b><span>Bayaran ke akaun bank</span><small>Selepas tempoh perlindungan <span id="pHold">14</span> hari.</small></div>
+  </div>
+  <div class="card split-demo">
+    <div><span class="eyebrow-dark">CONTOH PENGIRAAN</span><h2>Berapa yang anda terima?</h2>
+      <p class="muted">Masukkan harga produk dan kadar affiliate untuk lihat pecahan setiap jualan.</p>
+      <div class="grid-2" style="margin-top:14px"><label class="field"><span>Harga produk (RM)</span><input id="calcPrice" type="number" min="1" step="0.1" value="50"></label>
+      <label class="field"><span>Komisen affiliate (%) <span class="hint">0 = tidak dibuka</span></span><input id="calcAff" type="number" min="0" max="50" step="1" value="10"></label></div></div>
+    <div class="split-box" id="calcOut"></div>
+  </div>
+  <div class="card">
+    <h2 class="h2">Lagi banyak jual, lagi rendah komisen</h2>
+    <p class="muted" style="margin:0 0 12px">Seller baharu mula dengan kadar pengenalan. Selepas itu, kadar setiap bulan ditentukan oleh jualan bersih bulan sebelumnya.</p>
+    <div id="tierPitch"></div>
+    <div class="chip-row" style="margin-top:14px"><span>⭐ Lencana Seller Pilihan</span><span>🏪 Halaman kedai sendiri</span><span>📣 Peluang masuk "Pilihan minggu ini" di halaman utama</span></div>
+  </div>
+  <div class="card">
+    <h2 class="h2">Produk yang boleh dijual</h2>
+    <p class="muted" style="margin:0 0 12px">Semua jenis produk digital — asalkan karya anda sendiri atau anda ada lesen jual semula.</p>
+    <div class="chip-row"><span>E-book & buku cerita</span><span>Lembaran kerja PDF</span><span>Template (Canva, Excel, Word)</span><span>Game & app pendidikan</span><span>Kursus & video</span><span>Audio</span><span>Grafik & clipart</span><span>Planner & printable</span></div>
+  </div>
+  <div class="card how-sell">
+    <h2 class="h2">Cara menjadi seller</h2>
+    <ol><li><b>Daftar & terima perjanjian</b><span>Isi maklumat kedai, akaun bank dan tandatangan secara elektronik.</span></li>
+      <li><b>Admin luluskan akaun</b><span>Kami semak maklumat anda, biasanya dalam 1–2 hari bekerja.</span></li>
+      <li><b>Muat naik produk</b><span>Setiap produk disemak sebelum dipaparkan di kedai.</span></li>
+      <li><b>Terima bayaran bulanan</b><span>Hak anda dipindahkan ke akaun bank setiap bulan.</span></li></ol>
+    <div id="pitchCta"></div>
+  </div>
+</section>
+
+<!-- Borang pendaftaran -->
+<div class="card" id="vApply" hidden style="max-width:820px;margin:22px auto 0">
+  <h2 class="h2">Daftar sebagai seller</h2>
+  <p class="muted" style="margin:0 0 20px">Pendaftaran percuma. Admin menyemak permohonan sebelum akaun seller diaktifkan.</p>
+  <form id="applyForm" class="stack">
+    <div class="guest-acct stack" data-guest hidden>
+      <h3 class="h3">Akaun log masuk seller</h3>
+      <p class="hint" style="margin:-6px 0 0">Sudah ada akaun IQ Pro Digital? <a href="akaun.html?next=seller">Log masuk dahulu</a> — anda tidak perlu daftar akaun baharu.</p>
+      <div class="grid-2">
+        <label class="field"><span>E-mel</span><input type="email" name="email" autocomplete="email" data-greq></label>
+        <label class="field"><span>Taip semula e-mel</span><input type="email" name="email2" autocomplete="off" data-greq></label>
+        <label class="field"><span>Kata laluan <span class="hint">minimum 8 aksara</span></span><input type="password" name="password" minlength="8" autocomplete="new-password" data-greq></label>
+        <label class="field"><span>Taip semula kata laluan</span><input type="password" name="password2" minlength="8" autocomplete="new-password" data-greq></label>
+      </div>
+    </div>
+    <h3 class="h3">1. Maklumat kedai</h3>
+    <div class="grid-2">
+      <label class="field"><span>Nama kedai <span class="hint">dipaparkan "Dijual oleh"</span></span><input name="store_name" required maxlength="40" placeholder="cth: Cikgu Nurul Kreatif"></label>
+      <label class="field"><span>Jenis seller</span><select name="seller_type" required><option value="Individu">Individu</option><option value="Pemilik tunggal (SSM)">Pemilik tunggal (SSM)</option><option value="Perkongsian (SSM)">Perkongsian (SSM)</option><option value="Syarikat (Sdn. Bhd.)">Syarikat (Sdn. Bhd.)</option></select></label>
+    </div>
+    <label class="field"><span>Tentang kedai anda</span><textarea name="about" maxlength="300" placeholder="Apa jenis produk yang anda hasilkan dan untuk siapa?"></textarea></label>
+    <h3 class="h3">2. Maklumat pemilik</h3>
+    <div class="acct-email" data-acct-email>
+      <label class="field"><span>E-mel akaun <span class="hint">e-mel log masuk anda — semua notifikasi &amp; tetapan semula kata laluan dihantar ke sini</span></span><input type="email" readonly data-noreq tabindex="-1"></label>
+      <p class="hint" style="margin:-4px 0 0">Bukan e-mel anda? <a href="akaun.html">Log keluar dan daftar dengan e-mel sendiri</a>. Lupa kata laluan nanti? Klik <b>"Lupa kata laluan?"</b> di halaman log masuk — pautan dihantar ke e-mel ini.</p>
+    </div>
+    <div class="grid-2">
+      <label class="field"><span>Nama penuh (seperti dalam IC)</span><input name="full_name" required autocomplete="name"></label>
+      <label class="field"><span>No. IC / pasport</span><input name="id_no" required autocomplete="off" maxlength="20"></label>
+      <label class="field" id="ssmField" hidden><span>No. pendaftaran SSM</span><input name="ssm_no" maxlength="30"></label>
+      <label class="field"><span>No. telefon</span><input name="phone" required inputmode="tel" autocomplete="tel"></label>
+    </div>
+    <label class="field"><span>Alamat</span><textarea name="address" required maxlength="300" style="min-height:64px"></textarea></label>
+    <h3 class="h3">3. Akaun bank untuk menerima bayaran</h3>
+    <div class="grid-2">
+      <label class="field"><span>Bank</span><select name="bank_name" required class="bankSel"></select></label>
+      <label class="field"><span>Nama pemegang akaun <span class="hint">mesti nama anda / perniagaan</span></span><input name="bank_account_name" required></label>
+    </div>
+    <label class="field"><span>No. akaun bank</span><input name="bank_account_no" required inputmode="numeric" autocomplete="off" pattern="[0-9 \-]{8,24}"></label>
+    <h3 class="h3">4. Dokumen pengesahan</h3>
+    <p class="hint" style="margin:-6px 0 0">JPG, PNG atau PDF, maksimum 5MB setiap fail. Dokumen disimpan secara peribadi — hanya admin boleh melihatnya.</p>
+    <div class="doc-grid">
+      <label class="doc-up"><b>IC / pasport <span class="req-dot">wajib</span></b><small>Bahagian depan, jelas dan tidak dipotong</small><input type="file" name="doc_ic" accept="image/*,.pdf" required></label>
+      <label class="doc-up"><b>Penyata bank <span class="req-dot">wajib</span></b><small>Bahagian atas yang menunjukkan nama &amp; no. akaun</small><input type="file" name="doc_bank" accept="image/*,.pdf" required></label>
+      <label class="doc-up" id="ssmDoc" hidden><b>Pendaftaran SSM <span class="req-dot">wajib</span></b><small>Profil perniagaan / Borang D / sijil syarikat</small><input type="file" name="doc_ssm" accept="image/*,.pdf"></label>
+      <label class="doc-up"><b>Dokumen tambahan <span class="hint">pilihan</span></b><small>Lesen jual semula, portfolio atau contoh produk</small><input type="file" name="doc_other" accept="image/*,.pdf" multiple></label>
+    </div>
+    <h3 class="h3">5. Perjanjian seller</h3>
+    <div class="panel-lite agree-box">
+      <b style="font-size:13.5px">Ringkasan terma utama</b>
+      <ul class="terms" id="termsList" style="margin-top:8px"></ul>
+      <p style="margin:10px 0 0"><a class="link-btn" href="perjanjian-seller.html" data-agree>Baca Seller Agreement penuh (IQP-LEG-SEL-001 v1.0)</a></p>
+    </div>
+    <div class="decl" id="declList"></div>
+    <label class="field"><span>Tandatangan elektronik <span class="hint">taip nama penuh anda sekali lagi</span></span><input name="signature" required autocomplete="off" placeholder="Nama penuh" class="sig-input"></label>
+    <p class="hint" style="margin:-6px 0 0">Dengan menekan butang di bawah, anda menerima perjanjian ini secara elektronik (Akta Perdagangan Elektronik 2006). Tarikh, masa, peranti dan versi perjanjian direkodkan.</p>
+    <button class="button primary full" type="submit">Terima perjanjian &amp; hantar permohonan</button>
+  </form>
+</div>
+
+<!-- Status -->
+<div class="card status-card" id="vStatus" hidden>
+  <div class="status-icon" id="stIcon">⏳</div>
+  <h2 id="stTitle"></h2>
+  <p class="muted" id="stText"></p>
+  <div class="info-req" id="infoReq" hidden>
+    <b>Admin memerlukan maklumat tambahan</b>
+    <p id="infoNote"></p>
+    <form id="moreDocs" class="stack">
+      <label class="field"><span>Muat naik dokumen <span class="hint">JPG, PNG atau PDF, maksimum 5MB</span></span><input type="file" name="docs" accept="image/*,.pdf" multiple required></label>
+      <label class="field"><span>Jenis dokumen</span><select name="type"><option value="ic">Kad pengenalan / pasport</option><option value="bank">Penyata bank</option><option value="ssm">Pendaftaran SSM</option><option value="other" selected>Dokumen tambahan</option></select></label>
+      <label class="field"><span>Nota kepada admin <span class="hint">pilihan</span></span><input name="note" maxlength="200"></label>
+      <button class="button primary" type="submit">Hantar dokumen</button>
+    </form>
+    <p class="hint" id="infoDone" hidden></p>
+  </div>
+  <div class="doc-list" id="myDocs"></div>
+  <div class="actions"><a class="btn-sm" href="index.html">Kembali ke kedai</a><a class="btn-sm solid" href="salinan-perjanjian.html">Salinan perjanjian saya</a></div>
+</div>
+
+<!-- Dashboard seller -->
+<div class="aff-section" id="vDash" hidden>
+  <section class="card store-card">
+    <div><span class="eyebrow-dark">KEDAI ANDA</span><h2 id="dStore">—</h2><p class="muted" id="dMeta"></p></div>
+    <div class="store-id"><span>ID seller</span><b id="dCode">—</b></div>
+  </section>
+  <div class="warn-box" id="bankWarn" hidden>Akaun bank anda belum disahkan oleh admin. Hak jualan tetap direkodkan, tetapi bayaran hanya dibuat selepas akaun bank disahkan.</div>
+
+  <div class="ref-card" id="refCard">
+    <div class="ref-main"><span class="hint">Kod referral kedai anda</span><b id="rcCode">—</b>
+      <p>Kongsi kod ini dalam bio, poster atau WhatsApp. Bila pelanggan guna kod anda, <b>tiada komisen affiliate ditolak</b>. Anda dapat penuh bahagian anda selepas komisen platform. Kod ini juga diisi automatik bila pelanggan buka halaman kedai anda.</p></div>
+    <div class="ref-actions"><button class="btn-sm" type="button" id="rcCopy">Salin kod</button><button class="btn-sm solid" type="button" id="rcShare">Salin teks promosi</button></div>
+  </div>
+
+  <div class="aff-grid">
+    <div class="aff-stat"><span>Jualan bersih</span><b id="sGross">RM0.00</b><small id="sUnits"></small></div>
+    <div class="aff-stat"><span>Komisen platform</span><b id="sPlat">RM0.00</b><small id="sPlatN"></small></div>
+    <div class="aff-stat"><span>Komisen affiliate</span><b id="sAff">RM0.00</b><small>ditolak dari bahagian anda</small></div>
+    <div class="aff-stat own"><span>Jualan dari promosi sendiri</span><b id="sOwn">RM0.00</b><small id="sOwnN"></small></div>
+    <div class="aff-stat"><span>Produk</span><b id="sProd">0</b><small id="sProdN"></small></div>
+    <div class="aff-stat"><span>Hak pending</span><b id="sPending">RM0.00</b><small id="sHold"></small></div>
+    <div class="aff-stat hi"><span>Baki untuk payout</span><b id="sApproved">RM0.00</b><small>sudah matang</small></div>
+    <div class="aff-stat"><span>Telah dibayar</span><b id="sPaid">RM0.00</b><small>sejak menyertai</small></div>
+    <div class="aff-stat"><span>Payout seterusnya</span><b id="sNext" style="font-size:18px">—</b><small id="sMin"></small></div>
+  </div>
+
+  <section class="card rate-card" id="rateCard"></section>
+
+  <div class="seg seller-tabs" id="tabs"><button data-tab="products" class="active">Produk saya</button><button data-tab="sales">Jualan</button><button data-tab="payouts">Payout</button><button data-tab="complaints">Aduan <em class="tab-badge" id="scpBadge" hidden></em></button><button data-tab="reviews">Ulasan</button><button data-tab="account">Profil &amp; akaun</button></div>
+
+  <section class="card" data-tabp="products">
+    <div class="head-row"><div><h2>Produk saya</h2><p class="muted" style="margin:0">Produk baharu dan setiap perubahan disemak admin sebelum dipaparkan.</p></div><button class="button primary" id="newProd" type="button">+ Tambah produk</button></div>
+    <div id="prodList" class="seller-prods"></div>
+  </section>
+
+  <section class="card" data-tabp="sales" hidden>
+    <h2>Jualan produk saya</h2>
+    <p class="muted" style="margin:0 0 14px">Setiap jualan: harga dibayar pelanggan → tolak komisen platform → tolak komisen affiliate (jika ada) = hak anda.</p>
+    <div style="overflow-x:auto"><table class="aff-table"><thead><tr><th>Tarikh</th><th>Pesanan</th><th>Produk</th><th class="num">Harga</th><th class="num">Platform</th><th class="num">Affiliate</th><th class="num">Hak anda</th><th>Status</th></tr></thead><tbody id="saleRows"></tbody></table></div>
+  </section>
+
+  <section class="card" data-tabp="reviews" hidden>
+    <h2>Ulasan pembeli</h2>
+    <p class="muted" style="margin:-6px 0 14px">Ulasan yang diluluskan admin untuk produk anda. Balasan anda dipaparkan secara awam di bawah ulasan — balas dengan sopan dan terima kasih, terutama untuk ulasan yang kurang baik.</p>
+    <div id="srvSum" class="srv-sum"></div>
+    <div class="rv-list" id="srvList"></div>
+  </section>
+  <section class="card" data-tabp="complaints" hidden>
+    <h2>Aduan pelanggan</h2>
+    <p class="muted" style="margin:-6px 0 14px">Aduan yang dirujuk oleh IQ Pro Digital untuk produk anda. Mengikut Perjanjian Seller (Fasal 9), sila balas setiap aduan dalam <b>2 hari bekerja</b> dan betulkan masalah jika boleh — contohnya muat naik semula fail yang betul.</p>
+    <div class="cp-list" id="scpList"></div>
+  </section>
+  <section class="card" data-tabp="payouts" hidden>
+    <h2>Kemajuan ke payout seterusnya</h2>
+    <div class="progress-track"><i id="pBar" style="width:0"></i></div>
+    <p class="muted" id="pText" style="margin:0 0 20px"></p>
+    <h2>Sejarah pembayaran</h2>
+    <div style="overflow-x:auto"><table class="aff-table"><thead><tr><th>Tarikh</th><th>Rujukan</th><th>Akaun</th><th class="num">Jualan</th><th class="num">Jumlah</th><th>Status</th></tr></thead><tbody id="payRows"></tbody></table></div>
+  </section>
+
+  <section class="card" data-tabp="account" hidden style="max-width:720px">
+    <h2>Halaman kedai anda <span class="pill approved" id="featBadge" hidden>⭐ Seller Pilihan</span></h2>
+    <p class="muted" style="margin:0 0 14px">Inilah yang pelanggan nampak. Kongsi pautan kedai di media sosial — semua produk anda dalam satu halaman.</p>
+    <div class="sp-preview" id="storePreview" aria-label="Pratonton kedai">
+      <div class="spv-cover"></div>
+      <div class="spv-body"><div class="spv-logo" id="pvLogo"></div>
+        <div><b id="pvName"></b><span id="pvTag"></span><small id="pvStats"></small></div></div>
+    </div>
+    <div class="rename-box" id="renameBox"></div>
+    <div class="copy-row" style="margin-top:12px"><input id="storeLink" readonly aria-label="Pautan kedai"><button class="btn-sm solid" type="button" id="copyStore">Salin pautan</button><a class="btn-sm" id="viewStore" href="#">Buka kedai ↗</a></div>
+    <form id="storeForm" class="stack" style="margin-top:18px">
+      <div class="store-prof">
+        <label class="field" style="flex:1"><span>Logo kedai <span class="hint">PNG/JPG segi empat, maksimum 2MB</span></span><input type="file" name="logo" accept="image/png,image/jpeg,image/webp"></label>
+        <div class="field"><span>Warna kedai</span><div class="swatches" id="swatches"></div></div>
+      </div>
+      <input type="hidden" name="banner_color">
+      <label class="field"><span>Tagline <span class="hint">satu ayat pendek, dipaparkan bawah nama kedai</span></span><input name="tagline" maxlength="70" placeholder="cth: Belajar membaca dengan gembira 📚"></label>
+      <label class="field"><span>Tentang kedai</span><textarea name="about" maxlength="300" placeholder="Siapa anda, produk apa yang anda hasilkan, dan untuk siapa."></textarea></label>
+      <div class="field"><span>Media sosial <span class="hint">pilihan · mesti bermula https://</span></span>
+        <div class="grid-2 soc-grid">
+          <input name="facebook" type="url" placeholder="https://facebook.com/…" aria-label="Facebook">
+          <input name="instagram" type="url" placeholder="https://instagram.com/…" aria-label="Instagram">
+          <input name="tiktok" type="url" placeholder="https://tiktok.com/@…" aria-label="TikTok">
+          <input name="youtube" type="url" placeholder="https://youtube.com/@…" aria-label="YouTube">
+          <input name="website" type="url" placeholder="https://laman-web-anda.com" aria-label="Laman web" style="grid-column:1/-1">
+        </div></div>
+      <button class="button primary" type="submit" style="justify-self:start">Simpan profil kedai</button>
+    </form>
+    <div class="pe-box" id="profileBox" style="margin-top:28px"></div>
+    <h2 style="margin-top:28px">Akaun bank penerima</h2>
+    <p class="muted" id="bankNow" style="margin:0 0 14px"></p>
+    <form id="bankForm" class="stack">
+      <div class="grid-2">
+        <label class="field"><span>Bank</span><select name="bank_name" required class="bankSel"></select></label>
+        <label class="field"><span>Nama pemegang akaun</span><input name="bank_account_name" required></label>
+      </div>
+      <label class="field"><span>No. akaun bank baharu</span><input name="bank_account_no" required inputmode="numeric" autocomplete="off" pattern="[0-9 \-]{8,24}"></label>
+      <p class="hint" style="margin:0">Menukar akaun bank memerlukan pengesahan semula oleh admin sebelum payout seterusnya.</p>
+      <button class="btn-sm solid" type="submit" style="justify-self:start">Kemas kini akaun bank</button>
+    </form>
+    <h2 style="margin-top:28px">Rekod perjanjian</h2>
+    <div class="detail-grid" id="agreeRec" style="grid-template-columns:1fr 1fr"></div>
+    <div class="copy-cta"><div><b>Salinan perjanjian saya</b><span>Perjanjian penuh dengan butiran anda dan rekod tandatangan elektronik. Boleh dicetak atau disimpan sebagai PDF.</span></div>
+      <a class="button primary" href="salinan-perjanjian.html">Buka salinan →</a></div>
+    <p style="margin:12px 0 0"><a class="link-btn" href="perjanjian-seller.html" data-agree>Baca templat Seller Agreement</a></p>
+  </section>
+</div>
+</main>
+
+<!-- Editor produk seller -->
+<dialog class="sheet" id="prodDialog">
+  <form id="prodForm" method="dialog">
+    <div class="sheet-head"><h2 id="prodTitle">Produk baharu</h2><button type="button" data-close aria-label="Tutup">✕</button></div>
+    <div class="sheet-body">
+      <div class="warn-box" id="reviewNote" hidden></div>
+      <p class="hint" id="reviewRule" style="margin:0 0 12px">Perubahan <b>harga, promosi, tahap, subjek, ikon, warna, terma lesen dan affiliate</b> terus dikemas kini. Perubahan <b>nama, penerangan, jenis, kategori, fail, pautan atau gambar</b> disemak admin dahulu (produk disembunyikan sementara).</p>
+      <label class="field"><span>Nama produk <span class="hint">ringkas &amp; jelas, cth: "Latihan Matematik Tahun 1"</span></span><input name="title" required minlength="4" maxlength="100"></label>
+      <label class="field"><span>Penerangan <span class="hint">isi, format, umur / tahap, bilangan muka surat</span></span><textarea name="description" required minlength="20" maxlength="600"></textarea>
+        <span class="desc-meta"><span class="hint" id="capPrev">Kapsyen pada kad produk (5 patah perkataan pertama): —</span><span class="hint" id="descCount">0 / 20 aksara minimum</span></span></label>
+      <details class="en-box"><summary>🇬🇧 Versi English <span class="hint">pilihan — dipaparkan bila pelanggan pilih EN; jika kosong, versi BM dipaparkan</span></summary>
+        <label class="field"><span>Nama produk (English)</span><input name="title_en" maxlength="120" placeholder="e.g. Year 1 Mathematics — Practice Worksheets"></label>
+        <label class="field"><span>Penerangan (English)</span><textarea name="description_en" maxlength="600" placeholder="Contents, format, age / level, number of pages"></textarea></label>
+      </details>
+      <div class="grid3">
+        <label class="field"><span>Jenis</span><select name="kind"><option value="download">Fail untuk dimuat turun</option><option value="license">App / game / kursus (pautan berlesen)</option></select></label>
+        <label class="field"><span>Kategori</span><select name="category"><option>Game</option><option>Pendidikan</option><option>E-book</option><option>Template</option><option>Pakej Bundle</option></select></label>
+        <label class="field"><span>Harga (RM)</span><input name="price" type="number" min="1" step="0.01" required></label>
+      </div>
+      <div class="grid2 lvl-row">
+        <div class="field"><span>Tahap <span class="hint">pilih semua yang sesuai · wajib untuk Pendidikan</span></span><div class="lvl-pick" data-lvl-pick></div></div>
+        <label class="field"><span>Subjek <span class="hint">pilihan</span></span><select name="subject" data-subject-pick></select></label>
+      </div>
+      <div class="grid2">
+        <label class="field"><span>Harga promosi (RM) <span class="hint">pilihan · kosong = tiada promosi</span></span><input name="sale_price" type="number" min="1" step="0.01"></label>
+        <label class="field"><span>Promosi tamat <span class="hint">kosong = tiada had</span></span><input name="sale_ends_at" type="datetime-local"></label>
+      </div>
+      <div class="field" id="fileField"><span>Fail produk <span class="hint">PDF, ZIP, Word, Excel, PowerPoint, EPUB, MP3, MP4, PNG/JPG — maksimum 50MB</span></span>
+        <div class="upload"><div class="stack" style="gap:6px"><input type="file" name="file" accept=".pdf,.zip,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.epub,.mp3,.m4a,.mp4,.png,.jpg,.jpeg,.svg,.html,.htm"><span class="hint" id="currentFile">Tiada fail lagi</span></div></div></div>
+      <label class="field" id="appField" hidden><span>Pautan app / kursus <span class="hint">pelanggan dapat license key untuk membukanya</span></span><input name="app_url" type="url" placeholder="https://app-anda.netlify.app"></label>
+      <div class="field"><span>Gambar produk <span class="hint">pilihan · JPG/PNG/WebP, maksimum 5MB</span></span>
+        <div class="upload"><div class="thumb" id="imgPreview"></div><div class="stack" style="gap:6px"><input type="file" name="image" accept="image/png,image/jpeg,image/webp"><button class="link-btn danger" type="button" id="removeImage" hidden>Buang gambar (guna ikon)</button><span class="hint">Gambar dipaparkan penuh tanpa dipotong — potret, lebar atau persegi semuanya sesuai.</span></div></div></div>
+      <div class="field"><span>Ikon (jika tiada gambar)</span><div class="icon-pick" id="iconPick"></div></div>
+      <div class="grid2">
+        <label class="field"><span>Warna tema</span><input name="color" type="color" value="#9b7bff" style="height:44px;padding:4px"></label>
+        <label class="field"><span>Terma lesen untuk pembeli</span><input name="licence_note" maxlength="140" placeholder="cth: Kegunaan peribadi / satu kelas. Dilarang jual semula."></label>
+      </div>
+      <div id="mediaBox"></div>
+      <div class="panel-lite">
+        <label class="check"><input type="checkbox" name="aff_open"> Buka produk ini kepada affiliate IQ Pro Digital</label>
+        <div class="grid2" style="margin-top:10px" id="affRateBox"><label class="field"><span>Komisen affiliate (%) <span class="hint" id="affRange"></span></span><input name="aff_rate" type="number" step="1"></label><div></div></div>
+        <div class="split-box small" id="prodSplit"></div>
+      </div>
+      <label class="check-line"><input type="checkbox" name="own" required> Saya mengesahkan produk ini karya asli saya atau saya mempunyai lesen untuk menjualnya, dan ia berfungsi seperti diterangkan.</label>
+    </div>
+    <div class="sheet-foot"><button class="btn-sm" type="button" data-close>Batal</button><button class="button primary" type="submit" id="prodSave">Simpan</button></div>
+  </form>
+</dialog>
+
+<!-- Perjanjian penuh (dibaca dalam halaman, borang tidak hilang) -->
+<dialog class="sheet" id="agreeDialog" style="width:min(900px,calc(100% - 24px))">
+  <div class="sheet-head"><h2>Seller Agreement · IQP-LEG-SEL-001 v1.0</h2><button type="button" data-close aria-label="Tutup">✕</button></div>
+  <div class="sheet-body legal-doc" id="agreeBody" style="max-width:none;margin:0"><p class="muted">Memuatkan…</p></div>
+  <div class="sheet-foot"><button class="button primary" type="button" data-close>Saya sudah baca</button></div>
+</dialog>
+
+<!-- Tetapan affiliate produk -->
+<dialog class="sheet" id="affDialog" style="width:min(520px,calc(100% - 24px))">
+  <form id="affForm" method="dialog">
+    <div class="sheet-head"><h2 id="affTitle">Tetapan affiliate</h2><button type="button" data-close aria-label="Tutup">✕</button></div>
+    <div class="sheet-body">
+      <label class="check"><input type="checkbox" name="open"> Buka produk ini kepada affiliate</label>
+      <label class="field" id="affDRate"><span>Komisen affiliate (%) <span class="hint" id="affDRange"></span></span><input name="rate" type="number" step="1"></label>
+      <div class="split-box small" id="affDSplit"></div>
+      <p class="hint" style="margin:0">Perubahan terpakai untuk pesanan baharu sahaja. Produk kekal live — tiada semakan semula diperlukan.</p>
+    </div>
+    <div class="sheet-foot"><button class="btn-sm" type="button" data-close>Batal</button><button class="button primary" type="submit">Simpan</button></div>
+  </form>
+</dialog>
+
+<dialog class="sheet" id="scpView" style="width:min(680px,calc(100% - 24px))">
+  <div class="sheet-head"><h2 id="scpTitle">Aduan</h2><button type="button" data-close aria-label="Tutup">✕</button></div>
+  <div class="sheet-body" id="scpBody"></div>
+</dialog>
+<dialog class="sheet" id="renameDialog" style="width:min(560px,calc(100% - 24px))">
+  <form id="renameForm" method="dialog">
+    <div class="sheet-head"><h2>Tukar nama kedai</h2><button type="button" data-close aria-label="Tutup">✕</button></div>
+    <div class="sheet-body stack">
+      <p class="muted" style="margin:0">Nama sekarang: <b id="rnNow"></b></p>
+      <label class="field"><span>Nama kedai baru</span><input name="new_name" required minlength="3" maxlength="60" autocomplete="off"></label>
+      <p class="hint" id="rnSlug" style="margin:-6px 0 0"></p>
+      <label class="field"><span>Sebab pertukaran</span><textarea name="reason" required maxlength="300" placeholder="cth: Jenama baru, kedai kini berdaftar SSM, produk lebih luas…"></textarea></label>
+      <label class="field" id="rnDocWrap"><span>Sijil / profil SSM dengan nama baru <span class="hint" id="rnDocHint">JPG, PNG atau PDF · maksimum 5MB</span></span><input type="file" name="doc" accept="image/*,application/pdf"></label>
+      <div class="rn-rules">
+        <b>Sebelum anda hantar</b>
+        <ul>
+          <li>Nama baru mula digunakan selepas admin meluluskannya. Sehingga itu, nama sekarang kekal.</li>
+          <li>Nama kedai hanya boleh ditukar sekali setiap <span class="rnDays">90</span> hari.</li>
+          <li>Pautan kedai yang lama masih berfungsi dan akan terus membuka kedai anda.</li>
+          <li>Perjanjian anda tidak berubah. Pertukaran nama dicatat dalam salinan perjanjian anda.</li>
+          <li>Nama tidak boleh menyamar jenama, orang atau syarikat lain, atau mengandungi kata-kata yang tidak sopan.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="sheet-foot"><button class="btn-sm" type="button" data-close>Batal</button><button class="button primary" type="submit">Hantar permohonan</button></div>
+  </form>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="config.js"></script>
+<script src="lib.js"></script>
+<script src="product-detail.js"></script>
+<script src="media-edit.js"></script>
+<script src="profil-edit.js"></script>
+<script src="aduan.js"></script>
+<script src="seller.js"></script>
+</body></html>

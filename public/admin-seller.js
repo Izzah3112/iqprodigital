@@ -9,7 +9,7 @@
     try {
       const [sl, sp] = await Promise.all([arpc("admin_sellers"), arpc("admin_seller_products")]);
       const n = sl.filter(s => s.status === "pending" || s.rename_request?.status === "pending").length + sp.filter(p => p.review_status === "pending").length;
-      $("#selBadge").hidden = !n; $("#selBadge").textContent = n;
+      $("#selBadge").hidden = !n; $("#selBadge").textContent = n; window.applyTaskBadges?.();
     } catch {}
   };
 
@@ -36,7 +36,7 @@
       $("#slOwedN").textContent = rm(owed.filter(e => e.status === "pending").reduce((x, e) => x + e.amount_sen, 0)) + " pending · " + rm(owed.filter(e => e.status === "approved").reduce((x, e) => x + e.amount_sen, 0)) + " matang";
       $("#revBadge").hidden = !revN; $("#revBadge").textContent = revN;
       fillSellerSelects();
-      const n = pend.length + sellers.filter(s => s.status !== "pending" && s.rename_request?.status === "pending").length + revN; $("#selBadge").hidden = !n; $("#selBadge").textContent = n;
+      const n = pend.length + sellers.filter(s => s.status !== "pending" && s.rename_request?.status === "pending").length + revN; $("#selBadge").hidden = !n; $("#selBadge").textContent = n; window.applyTaskBadges?.();
       render();
     } catch (e) { fail(e); }
   };
@@ -54,7 +54,7 @@
       const docs = (s.documents || []).length, ir = s.info_request;
       return `<tr><td><b>${esc(s.store_name)}</b>${s.featured ? ' <span class="star-badge">⭐ Pilihan</span>' : ""}${s.rename_request?.status === "pending" ? `<br><small class="flag">✎ mohon tukar nama → ${esc(s.rename_request.name)}</small>` : ""}${s.rate ? `<br><small class="muted">komisen sekarang ${s.rate.pct}%${s.rate.kind === "intro" ? " (pengenalan hingga " + DATE.format(new Date(s.rate.intro_until)) + ")" : ""}</small>` : ""}<br><small class="muted">${esc(s.full_name)} · ${esc(s.seller_type)} · IC ····${esc(s.id_last4)}${s.ssm_no ? " · SSM " + esc(s.ssm_no) : ""}</small><br><small class="muted">${esc(s.email)} · ${esc(s.phone)}</small></td>
         <td>${s.seller_code ? `<code>${esc(s.seller_code)}</code>` : '<span class="muted">dijana bila lulus</span>'}</td>
-        <td><span class="pill ${s.status}">${SSTATUS[s.status]}</span>${s.status === "pending" && ir ? `<br><small class="${ir.responded_at ? "muted" : "flag"}">${ir.responded_at ? "✓ seller dah balas" : "menunggu maklumat"}</small>` : ""}<br><small class="muted">${docs} dokumen</small>${s.suspended_reason ? `<br><small class="muted">${esc(s.suspended_reason)}</small>` : ""}</td>
+        <td><span class="pill ${s.status}">${SSTATUS[s.status]}</span>${s.status === "pending" && ir ? `<br><small class="${ir.responded_at ? "muted" : "flag"}">${ir.responded_at ? "✓ seller dah balas" : "menunggu maklumat"}</small>` : ""}<br><small class="muted">${docs} dokumen</small>${s.status === "pending" ? (c => `<br><span class="doc-chip ${c.complete ? "ok" : "bad"}">${c.complete ? "✓ dokumen lengkap" : c.missing.length ? "✕ " + c.missing.length + " belum lengkap" : "⏳ menunggu seller"}</span>`)(window.sellerDocCheck(s, s._emailOk ?? null)) : ""}${s.status === "rejected" && s.reject_reason ? `<br><small class="muted">${esc(s.reject_reason)}</small>` : ""}${s.suspended_reason ? `<br><small class="muted">${esc(s.suspended_reason)}</small>` : ""}</td>
         <td><small>${esc(a.version || "—")}<br>✍ ${esc(a.signature || "")}<br><span class="muted">${a.signed_at ? DATETIME.format(new Date(a.signed_at)) : ""}</span></small></td>
         <td>${esc(s.bank_name)} ····${esc(s.bank_account_last4)}<br>${s.bank_verified ? '<small class="muted">✓ disahkan</small>' : '<small class="flag">belum disahkan</small>'}</td>
         <td class="num">${s.products_live}${s.products_review ? `<br><small class="flag">${s.products_review} semakan</small>` : ""}</td><td class="num">${rm(s.gross_sen)}</td><td class="num">${rm(s.platform_sen)}</td>
@@ -79,6 +79,30 @@
     catch (err) { fail(err); }
   });
 
+  // Senarai semak dokumen seller. req = wajib untuk "lengkap"; ok: true / false / null (belum diketahui)
+  window.sellerDocCheck = (s, emailOk = null) => {
+    const docs = s.documents || [], has = t => docs.some(d => d.type === t), a = s.agreement || {};
+    const digits = String(s.phone || "").replace(/\D/g, "").length;
+    const norm = t => String(t || "").toLowerCase().replace(/\b(binti|bin|bt|b|a\/l|a\/p|sdn|bhd|enterprise|ent|resources|trading)\b/g, "").replace(/[^a-z]/g, "");
+    const holder = norm(s.bank_account_name), owner = norm(s.full_name), store = norm(s.store_name);
+    const biz = s.seller_type && s.seller_type !== "Individu";
+    const items = [
+      { label: "Nama penuh & no. telefon", ok: String(s.full_name || "").trim().length >= 3 && digits >= 9, req: true },
+      { label: "No. IC / pasport", ok: !!(s.id_no || s.id_last4), req: true },
+      { label: "Alamat lengkap", ok: String(s.address || "").trim().length >= 10, req: true },
+      { label: "E-mel pendaftar disahkan", ok: emailOk, req: true, note: emailOk === null ? "(tidak dapat disemak)" : "" },
+      { label: "Salinan IC dimuat naik", ok: has("ic"), req: true },
+      { label: "Penyata bank dimuat naik", ok: has("bank"), req: true },
+      ...(biz ? [{ label: "Sijil SSM dimuat naik", ok: has("ssm"), req: true }, { label: "No. SSM diisi", ok: !!String(s.ssm_no || "").trim(), req: true }] : []),
+      { label: "Maklumat bank lengkap (bank, nama pemegang, no. akaun)", ok: !!(s.bank_name && String(s.bank_account_name || "").trim().length >= 3 && (s.bank_account_no || s.bank_account_last4)), req: true },
+      { label: "Perjanjian seller ditandatangani", ok: !!(a.signature && a.signed_at) && (a.declarations || 0) >= 8, req: true },
+      { label: "Nama pemegang akaun sama dengan pemilik / kedai", ok: !!holder && (holder.includes(owner.slice(0, 6)) || owner.includes(holder.slice(0, 6)) || (!!store && (holder.includes(store.slice(0, 6)) || store.includes(holder.slice(0, 6))))), req: false },
+    ];
+    const ir = s.info_request, waiting = !!(ir && ir.kind !== "reject" && !ir.responded_at && s.status !== "rejected");
+    const missing = items.filter(i => i.req && i.ok === false);
+    return { items, missing, waiting, complete: !missing.length && !waiting };
+  };
+
   // ---------- Semak detail seller ----------
   let sdSeller = null;
   const sdRow = (k, v, wide) => `<div${wide ? ' class="wide"' : ""}><span>${k}</span><b>${v}</b></div>`;
@@ -86,6 +110,14 @@
   function openSeller(id) {
     const s = sellers.find(x => x.id === id); if (!s) return;
     sdSeller = s;
+    if (s._emailOk === undefined && s.user_id) { s._emailOk = null; arpc("admin_user_email_confirmed", { p_user: s.user_id }).then(v => { s._emailOk = v; if (sdSeller && sdSeller.id === s.id && $("#selDetail").open) openSeller(s.id); }).catch(() => {}); }
+    const ck = window.sellerDocCheck(s, s._emailOk ?? null);
+    const ckHtml = s.status === "pending" || s.status === "rejected" || !ck.complete && s.status === "active" ? `<section class="doc-check ${ck.complete ? "ok" : "bad"}"><div class="dc-head"><b>${ck.complete ? "✅ Dokumen lengkap — sedia untuk disemak" : ck.missing.length ? "❌ Dokumen tidak lengkap — " + ck.missing.length + " perkara belum dipenuhi" : "⏳ Menunggu seller melengkapkan dokumen yang diminta"}</b></div>
+      <ul>${ck.items.map(i => `<li class="${i.ok === true ? "ok" : i.ok === false ? (i.req ? "bad" : "warn") : "na"}"><span>${i.ok === true ? "✓" : i.ok === false ? (i.req ? "✕" : "!") : "…"}</span>${esc(i.label)}${i.note ? ` <small>${esc(i.note)}</small>` : ""}</li>`).join("")}</ul>
+      ${ck.complete || s.status !== "pending" ? "" : '<p class="hint" style="margin:8px 0 0">Butang <b>Sahkan bank</b> / <b>Luluskan seller</b> dikunci sehingga semua dokumen wajib lengkap dan seller membalas permintaan admin.</p>'}</section>` : "";
+    const FBK = { request: "📝 Minta lengkapkan dokumen", reject: "✕ Permohonan ditolak", resubmit: "📤 Seller hantar semula" };
+    const fbList = s.feedback || [];
+    const fbHtml = fbList.length ? `<section class="fb-thread"><h3>Maklum balas & sejarah dokumen</h3>${fbList.slice().reverse().map(f => `<div class="fb-msg ${f.by}"><div class="fb-top"><b>${FBK[f.kind] || f.kind}</b><time>${DATETIME.format(new Date(f.at))}</time></div>${(f.items || []).length ? `<ul>${f.items.map(i => `<li>${esc(i)}</li>`).join("")}</ul>` : ""}${f.message ? `<p>${esc(f.message)}</p>` : ""}</div>`).join("")}</section>` : "";
     const a = s.agreement || {}, ir = s.info_request;
     const docs = s.documents || [];
     const need = ["ic", "bank"].concat(s.seller_type !== "Individu" ? ["ssm"] : []).filter(t => !docs.some(d => d.type === t));
@@ -110,7 +142,8 @@
     const histBox = hist.length ? `<section><h3>Sejarah nama kedai</h3><ul class="rn-hist">${hist.map(h => `<li>${DATE.format(new Date(h.at))}: <s>${esc(h.from)}</s> → <b>${esc(h.to)}</b>${h.reason ? ` <span class="hint">(${esc(h.reason)})</span>` : ""}</li>`).join("")}</ul></section>` : "";
     $("#sdBody").innerHTML = `
       ${rnBox}
-      ${ir ? `<div class="warn-box"><b>Permintaan maklumat (${DATETIME.format(new Date(ir.at))}):</b> ${esc(ir.note)}${ir.responded_at ? `<br><b>Seller membalas ${DATETIME.format(new Date(ir.responded_at))}</b>${ir.reply ? ": " + esc(ir.reply) : ""}` : "<br><i>Belum dibalas oleh seller.</i>"}</div>` : ""}
+      ${ckHtml}${fbHtml}
+      ${ir && !fbList.length ? `<div class="warn-box"><b>Permintaan maklumat (${DATETIME.format(new Date(ir.at))}):</b> ${esc(ir.note)}${ir.responded_at ? `<br><b>Seller membalas ${DATETIME.format(new Date(ir.responded_at))}</b>${ir.reply ? ": " + esc(ir.reply) : ""}` : "<br><i>Belum dibalas oleh seller.</i>"}</div>` : ""}
       <div class="sd-grid">
         <section><h3>Kedai</h3><div class="detail-grid sd2">${sdRow("Nama kedai", esc(s.store_name))}${sdRow("Status", `<span class="pill ${s.status}">${SSTATUS[s.status]}</span>`)}${sdRow("Tentang", esc(s.about || "—"), 1)}${sdRow("Didaftar", DATETIME.format(new Date(s.created_at)))}${sdRow("Diluluskan", s.approved_at ? DATETIME.format(new Date(s.approved_at)) : "—")}</div></section>
         <section><h3>Pemilik</h3><div class="detail-grid sd2">${sdRow("Nama penuh", esc(s.full_name))}${sdRow("Jenis", esc(s.seller_type))}${sdRow("No. IC / pasport", esc(s.id_no || "····" + s.id_last4))}${sdRow("No. SSM", esc(s.ssm_no || "—"))}${sdRow("E-mel", esc(s.email))}${sdRow("Telefon", esc(s.phone))}${sdRow("Alamat", esc(s.address), 1)}</div></section>
@@ -129,11 +162,12 @@
     const btn = (act, label, cls = "") => `<button class="btn-sm ${cls}" type="button" data-sd="${act}">${label}</button>`;
     const copyBtn = `<a class="btn-sm" href="salinan-perjanjian.html?id=${encodeURIComponent(s.id)}">📄 Salinan perjanjian</a>`;
     $("#sdActions").innerHTML = copyBtn + (s.status === "pending"
-      ? btn("reject", "Tolak", "danger") + btn("request_info", "Minta maklumat tambahan") + (s.bank_verified ? "" : btn("verify_bank", "Sahkan bank")) + `<button class="button primary" type="button" data-sd="approve">Luluskan seller</button>`
-      : s.status === "active" ? (s.bank_verified ? "" : btn("verify_bank", "Sahkan bank")) + btn("suspend", "Gantung", "danger") + (s.featured ? btn("unfeature", "Tarik lencana") : btn("feature", "⭐ Beri lencana Seller Pilihan")) + '<button class="button primary" type="button" data-close-sd>Tutup</button>'
+      ? btn("feedback", "Tolak / minta lengkapkan", "danger") + (s.bank_verified ? "" : btn("verify_bank", "Sahkan bank")) + `<button class="button primary" type="button" data-sd="approve">Luluskan seller</button>`
+      : s.status === "active" ? (s.bank_verified ? "" : btn("verify_bank", "Sahkan bank")) + btn("feedback", "📝 Maklum balas dokumen") + btn("suspend", "Gantung", "danger") + (s.featured ? btn("unfeature", "Tarik lencana") : btn("feature", "⭐ Beri lencana Seller Pilihan")) + '<button class="button primary" type="button" data-close-sd>Tutup</button>'
       : s.status === "suspended" ? btn("reactivate", "Aktifkan semula") + '<button class="button primary" type="button" data-close-sd>Tutup</button>'
       : '<button class="button primary" type="button" data-close-sd>Tutup</button>');
     $("#sdReqBox").hidden = true; $("#sdActions").hidden = false;
+    if (!ck.complete && s.status === "pending") $("#sdActions").querySelectorAll('[data-sd="approve"],[data-sd="verify_bank"]').forEach(b => { b.disabled = true; b.title = "Dokumen belum lengkap"; });
     if (!$("#selDetail").open) $("#selDetail").showModal();
   }
   $("#sdBody").addEventListener("click", async e => {
@@ -166,6 +200,7 @@
     if (e.target.closest("[data-close-sd]")) return $("#selDetail").close();
     const b = e.target.closest("[data-sd]"); if (!b) return;
     const act = b.dataset.sd, s = sdSeller;
+    if (act === "feedback") return openSellerFeedback(s, "request");
     if (act === "request_info") { $("#sdReqBox").hidden = false; $("#sdActions").hidden = true; $("#sdReqNote").value = ""; $("#sdReqNote").focus(); return; }
     if (act === "suspend") { $("#selDetail").close(); $("#selSuspendTitle").textContent = "Gantung " + s.store_name; $("#selSuspendForm").reason.value = ""; $("#selSuspendForm").dataset.id = s.id; $("#selSuspendDialog").showModal(); return; }
     if (act === "reject" && !confirmBox("Tolak permohonan " + s.store_name + "?")) return;
@@ -181,6 +216,60 @@
     try { const r = await arpc("admin_seller_action", { p_id: sdSeller.id, p_action: "request_info", p_reason: note }); toast(r.message, "good"); await loaders.sellers(); openSeller(sdSeller.id); }
     catch (err) { fail(err); }
   });
+
+  // ---------- Maklum balas kepada seller: dokumen tidak lengkap / ditolak ----------
+  const SFB_ITEMS = [
+    "Salinan IC tiada atau tidak jelas",
+    "Nama / no. IC pada dokumen tidak sama dengan borang",
+    "Penyata bank tiada atau tidak jelas",
+    "Nama pemegang akaun bank tidak sama dengan pemilik / kedai",
+    "No. akaun pada penyata tidak sepadan",
+    "Sijil SSM tiada / tamat tempoh / nama tidak sama",
+    "Alamat tidak lengkap",
+    "Maklumat kedai (nama / penerangan) tidak sesuai",
+    "Tandatangan perjanjian tidak sama dengan nama penuh",
+    "E-mel belum disahkan",
+  ];
+  const SMISS = { "Salinan IC dimuat naik": 0, "Penyata bank dimuat naik": 2, "Nama pemegang akaun sama dengan pemilik / kedai": 3, "Sijil SSM dimuat naik": 5, "No. SSM diisi": 5,
+    "Alamat lengkap": 6, "Perjanjian seller ditandatangani": 8, "E-mel pendaftar disahkan": 9, "Maklumat bank lengkap (bank, nama pemegang, no. akaun)": 4 };
+  function openSellerFeedback(s, kind) {
+    const ck = window.sellerDocCheck(s, s._emailOk ?? null);
+    const pre = new Set(ck.items.filter(i => i.ok === false).map(i => SMISS[i.label]).filter(x => x != null));
+    let d = $("#sfbDialog");
+    if (!d) { d = document.createElement("dialog"); d.id = "sfbDialog"; d.className = "sheet"; d.style.width = "min(560px,calc(100% - 24px))"; document.body.appendChild(d); }
+    d.innerHTML = `<form method="dialog"><div class="sheet-head"><h2>Maklum balas kepada ${esc(s.store_name)}</h2><button type="button" data-fbx aria-label="Tutup">✕</button></div>
+      <div class="sheet-body stack">
+        <div class="seg fb-kind"><button type="button" data-k="request">📝 Minta lengkapkan dokumen</button>${s.status === "pending" ? `<button type="button" data-k="reject">✕ Tolak permohonan</button>` : ""}</div>
+        <p class="hint fb-hint" style="margin:0"></p>
+        <div><b style="font-size:13.5px">Perkara yang tidak lengkap / perlu dibetulkan</b><div class="fb-items">${SFB_ITEMS.map((t, i) => `<label class="check-line"><input type="checkbox" name="it" value="${esc(t)}" ${pre.has(i) ? "checked" : ""}> <span>${esc(t)}</span></label>`).join("")}</div></div>
+        <label class="field"><span>Mesej / sebab kepada seller</span><textarea name="msg" maxlength="1000" style="min-height:90px" placeholder="cth: Salinan IC kabur dan nombor IC tidak kelihatan. Sila muat naik gambar IC depan yang jelas."></textarea></label>
+        <label class="check-line"><input type="checkbox" name="mail" checked> <span>Hantar juga melalui e-mel kepada <b data-noi18n>${esc(s.email || "seller")}</b></span></label>
+      </div>
+      <div class="sheet-foot"><button class="btn-sm" type="button" data-fbx>Batal</button><button class="button primary" type="submit" id="sfbSend">Hantar maklum balas</button></div></form>`;
+    const f = d.querySelector("form"); let k = kind;
+    const sync = () => {
+      d.querySelectorAll("[data-k]").forEach(b => b.classList.toggle("active", b.dataset.k === k));
+      d.querySelector(".fb-hint").textContent = k === "request"
+        ? "Seller akan nampak senarai ini di halaman seller dan boleh terus muat naik dokumen yang betul."
+        : "Permohonan akan ditolak. Seller nampak sebabnya dan boleh mendaftar semula dengan maklumat yang betul.";
+      $("#sfbSend").textContent = k === "request" ? "Hantar maklum balas" : "Tolak & hantar sebab";
+      $("#sfbSend").classList.toggle("danger-solid", k === "reject");
+    };
+    d.onclick = e => { const b = e.target.closest("[data-k]"); if (b) { k = b.dataset.k; sync(); } if (e.target.closest("[data-fbx]")) d.close(); };
+    f.onsubmit = async e => {
+      e.preventDefault();
+      const items = [...f.querySelectorAll("[name=it]:checked")].map(c => c.value), msg = f.msg.value.trim();
+      if (!items.length && msg.length < 5) return toast("Pilih sekurang-kurangnya satu perkara atau tulis sebab.", "bad");
+      $("#sfbSend").disabled = true;
+      try {
+        const r = await arpc("admin_seller_feedback", { p_id: s.id, p_kind: k, p_items: items, p_message: msg });
+        let note = "";
+        if (f.mail.checked) { try { const m = await BD.api("seller-notify", { seller_id: s.id }); note = m.sent ? " E-mel dihantar." : " (E-mel belum dihantar — tetapan Resend belum lengkap.)"; } catch (err) { note = " (E-mel gagal: " + err.message + ")"; } }
+        toast(r.message + note, "good"); d.close(); await loaders.sellers(); openSeller(s.id);
+      } catch (err) { fail(err); $("#sfbSend").disabled = false; }
+    };
+    sync(); d.showModal();
+  }
 
   // ---------- Semakan produk ----------
   const scanOf = p => { const sr = sellers.find(x => x.id === p.seller_id); return IQScreen.scan(p, { commissionPct: sr?.rate?.pct ?? selSet.commission_pct }); };

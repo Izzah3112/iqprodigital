@@ -115,6 +115,11 @@ async function uploadDocs(type, files) {
 const docListHtml = docs => (docs || []).length ? "<b>Dokumen yang dihantar</b><ul>" + docs.map(d => "<li>" + esc(d.label || DOC_TYPES[d.type]) + " — " + esc(d.name) +
   (d.uploaded_at ? ' <span class="hint">' + DATE.format(new Date(d.uploaded_at)) + "</span>" : "") + "</li>").join("") + "</ul>" : "";
 
+function sellerFbHtml(fb) {
+  return '<div class="fb-title">📨 Maklum balas daripada admin' + (fb.at ? " <time>" + DATE.format(new Date(fb.at)) + "</time>" : "") + "</div>" +
+    ((fb.items || []).length ? '<b class="fb-lbl">Perkara yang perlu dibetulkan:</b><ul>' + fb.items.map(i => "<li>" + esc(i) + "</li>").join("") + "</ul>" : "") +
+    (fb.message ? '<b class="fb-lbl">Mesej admin:</b><p>' + esc(fb.message) + "</p>" : (!(fb.items || []).length && fb.note ? '<b class="fb-lbl">Mesej admin:</b><p>' + esc(fb.note) + "</p>" : ""));
+}
 function renderStatus(sl) {
   const M = {
     pending: ["⏳", "Permohonan sedang disemak", "Terima kasih, " + sl.full_name + ". Perjanjian anda telah direkodkan pada " + DATETIME.format(new Date(sl.agreement.signed_at)) + ". Admin akan menyemak permohonan " + sl.store_name + " — biasanya dalam 1–2 hari bekerja."],
@@ -124,9 +129,21 @@ function renderStatus(sl) {
   $("#stIcon").textContent = M[0]; $("#stIcon").className = "status-icon" + (sl.status === "pending" ? " wait" : " bad");
   $("#stTitle").textContent = M[1]; $("#stText").textContent = M[2];
   const ir = sl.status === "pending" && sl.info_request;
+  const rj = sl.status === "rejected" ? (sl.info_request && sl.info_request.kind === "reject" ? sl.info_request : { note: sl.reject_reason }) : null;
+  const fb = ir || rj;
+  $("#stFeedback").hidden = !(fb && (fb.note || (fb.items || []).length || fb.message));
+  if (fb) $("#stFeedback").innerHTML = sellerFbHtml(fb);
+  $("#reApplyBox").hidden = sl.status !== "rejected";
+  if (sl.status === "rejected") $("#stText").textContent = "Maaf, permohonan seller " + sl.store_name + " tidak diluluskan. Sila semak sebab di bawah. Anda boleh mendaftar semula dengan maklumat yang betul.";
   $("#infoReq").hidden = !ir;
   if (ir) {
     $("#infoNote").textContent = ir.note;
+    if (!ir.responded_at) {
+      $("#stTitle").textContent = "Admin minta anda lengkapkan dokumen";
+      $("#stText").textContent = "Permohonan " + sl.store_name + " belum boleh diluluskan kerana ada dokumen yang tidak lengkap. Sila semak senarai di bawah dan muat naik dokumen yang betul.";
+      const t = [...(ir.items || []), ir.message || "", ir.note || ""].join(" ").toLowerCase();
+      $("#moreDocs").type.value = /\bic\b|pengenalan|pasport/.test(t) ? "ic" : /penyata|bank|akaun/.test(t) ? "bank" : /ssm/.test(t) ? "ssm" : "other";
+    }
     $("#moreDocs").hidden = !!ir.responded_at;
     $("#infoDone").hidden = !ir.responded_at;
     $("#infoDone").textContent = ir.responded_at ? "Anda telah menghantar dokumen pada " + DATETIME.format(new Date(ir.responded_at)) + ". Admin akan menyemak semula." : "";
@@ -479,6 +496,12 @@ $("#bankForm").addEventListener("submit", async e => {
   catch (err) { toast(err.message, "bad"); }
 });
 
+$("#reApply").addEventListener("click", async e => {
+  const b = e.currentTarget; b.disabled = true;
+  try { const r = await rpc("seller_reapply_reset"); toast(r.message || "Sila isi semula borang.", "good"); await load(); scrollTo({ top: 0, behavior: "smooth" }); }
+  catch (err) { toast(err.message, "bad"); }
+  b.disabled = false;
+});
 $("#moreDocs").addEventListener("submit", async e => {
   e.preventDefault(); const f = e.target, b = f.querySelector("[type=submit]");
   b.disabled = true; b.textContent = "Memuat naik…";
@@ -522,7 +545,7 @@ async function guestSubmit(f, b) {
     $("#stTitle").textContent = "Permohonan seller dihantar!";
     $("#stText").innerHTML = "Akaun log masuk anda telah dicipta dan permohonan " + esc(f.store_name.value.trim()) + " sedang menunggu semakan admin (biasanya 1–2 hari bekerja)." +
       (st.confirm ? "<br><br><b>Langkah seterusnya:</b> buka e-mel <b>" + esc(st.email) + "</b> dan klik pautan pengesahan (semak juga folder Spam). Selepas itu klik <b>Log masuk seller</b> untuk melihat status permohonan." : "");
-    $("#infoReq").hidden = true; $("#moreDocs") && ($("#moreDocs").hidden = true);
+    $("#infoReq").hidden = true; $("#moreDocs") && ($("#moreDocs").hidden = true); $("#stFeedback").hidden = true; $("#reApplyBox").hidden = true;
     if (!$("#stLogin")) $("#stText").insertAdjacentHTML("afterend", '<a class="button primary" id="stLogin" href="akaun.html?next=seller" style="margin-top:14px">Log masuk seller</a>');
     show("vStatus"); scrollTo({ top: 0, behavior: "smooth" });
   } catch (err) {

@@ -8,8 +8,8 @@
 -- =====================================================================
 
 do $$ begin
-  if to_regclass('public.sellers') is null or to_regclass('public.affiliates') is null then
-    raise exception 'Jalankan 01 hingga 06 dahulu (jadual sellers / affiliates belum wujud).';
+  if to_regclass('public.sellers') is null or to_regclass('public.affiliates') is null or to_regclass('public.reviews') is null or to_regclass('public.complaints') is null then
+    raise exception 'Jalankan 01 hingga 06 dahulu (jadual sellers / affiliates / complaints / reviews belum wujud).';
   end if;
 end $$;
 
@@ -181,7 +181,8 @@ language plpgsql security definer set search_path = public as $$
 declare acct text := regexp_replace(coalesce(bank_account_no, ''), '\D', '', 'g'); em text; c text;
 begin
   if auth.uid() is null then raise exception 'Sila log masuk dahulu.'; end if;
-  if exists (select 1 from affiliates where user_id = auth.uid()) then raise exception 'Anda sudah mendaftar sebagai affiliate.'; end if;
+  -- permohonan yang pernah ditolak boleh mendaftar semula (rekod lama dikemas kini)
+  if exists (select 1 from affiliates where user_id = auth.uid() and status <> 'rejected') then raise exception 'Anda sudah mendaftar sebagai affiliate.'; end if;
   if not coalesce(agree, false) then raise exception 'Sila bersetuju dengan terma program affiliate.'; end if;
   if length(trim(coalesce(full_name, ''))) < 3 then raise exception 'Nama penuh diperlukan.'; end if;
   if length(regexp_replace(coalesce(phone, ''), '\D', '', 'g')) < 9 then raise exception 'Nombor telefon tidak lengkap.'; end if;
@@ -189,6 +190,16 @@ begin
   if length(acct) < 8 then raise exception 'Nombor akaun bank tidak lengkap.'; end if;
   perform iq_check_bank_doc(bank_doc);
   select email into em from profiles where id = auth.uid();
+  if exists (select 1 from affiliates where user_id = auth.uid() and status = 'rejected') then
+    update affiliates a set full_name = trim(full_name), phone = trim(phone), promo_channel = left(trim(coalesce(promo_channel, '')), 300), bank_name = bank_name,
+      bank_account_name = trim(bank_account_name), bank_account_no = acct, bank_account_last4 = right(acct, 4), bank_doc_path = bank_doc, bank_doc_uploaded_at = now(),
+      bank_doc_note = null, bank_verified = false, status = 'active', code = coalesce(a.code, aff_new_code(phone)), approved_at = now()
+    where a.user_id = auth.uid() returning a.code into c;
+    if to_regprocedure('public.iq_aff_log(uuid,text,text,text[],text)') is not null then
+      perform iq_aff_log((select id from affiliates where user_id = auth.uid()), 'affiliate', 'resubmit', '{}', 'Mendaftar semula dengan maklumat & penyata baharu.');
+    end if;
+    return jsonb_build_object('ok', true, 'code', c, 'message', 'Pendaftaran berjaya. Bayar yuran keahlian untuk membuka dashboard affiliate.');
+  end if;
   c := aff_new_code(phone);
   insert into affiliates (user_id, full_name, email, phone, promo_channel, bank_name, bank_account_name, bank_account_no, bank_account_last4,
                           bank_doc_path, bank_doc_uploaded_at, status, code, approved_at)
@@ -209,6 +220,9 @@ begin
     bank_verified = false, bank_doc_path = bank_doc, bank_doc_uploaded_at = now(), bank_doc_note = null
   where user_id = auth.uid();
   if not found then raise exception 'Akaun affiliate tidak ditemui.'; end if;
+  if to_regprocedure('public.iq_aff_log(uuid,text,text,text[],text)') is not null then
+    perform iq_aff_log((select id from affiliates where user_id = auth.uid()), 'affiliate', 'resubmit', '{}', 'Maklumat bank dan penyata baharu dihantar.');
+  end if;
   return jsonb_build_object('ok', true, 'message', 'Akaun bank dan penyata dihantar. Menunggu pengesahan admin.');
 end $$;
 
@@ -336,3 +350,190 @@ create or replace function public.my_roles() returns jsonb language sql stable s
     'rate_pct', (select rate_pct from aff_settings()));
 $$;
 grant execute on function public.my_roles() to authenticated;
+
+-- ---------------------------------------------------------------------
+-- 8. Senarai tugasan admin yang BELUM SELESAI (badge menu + butang "Lihat")
+--    Kekal dipaparkan selagi kerja belum dibuat — hilang sendiri bila selesai.
+-- ---------------------------------------------------------------------
+create or replace function public.admin_pending_tasks() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare r jsonb := '[]';
+begin
+  perform iq_need_admin();
+  select coalesce(jsonb_agg(x order by (x->>'at')::timestamptz), '[]') into r from (
+    -- Affiliate: sahkan akaun bank berdasarkan penyata
+    select jsonb_build_object('key', 'ab:' || a.id, 'view', 'affiliates', 'type', 'affiliate', 'ref', a.id,
+      'at', coalesce(a.bank_doc_uploaded_at, a.created_at), 'title', 'Sahkan akaun bank affiliate',
+      'detail', a.full_name || ' · ' || coalesce(a.bank_name, '') || ' ····' || coalesce(a.bank_account_last4, '')) x
+      from affiliates a where a.status = 'active' and not a.bank_verified and a.bank_doc_path is not null and a.bank_doc_note is null
+    union all
+    select jsonb_build_object('key', 'ap:' || a.id, 'view', 'affiliates', 'type', 'affiliate', 'ref', a.id, 'at', a.created_at,
+      'title', 'Permohonan affiliate menunggu kelulusan', 'detail', a.full_name || ' · ' || coalesce(a.email, ''))
+      from affiliates a where a.status = 'pending'
+    union all
+    select jsonb_build_object('key', 'apo:' || p.id, 'view', 'affiliates', 'type', 'affiliate', 'ref', p.affiliate_id, 'at', p.created_at,
+      'title', 'Bayar komisen affiliate RM' || to_char(p.amount_sen / 100.0, 'FM999990.00'), 'detail', coalesce(a.full_name, '') || ' · ' || coalesce(p.ref, ''))
+      from affiliate_payouts p join affiliates a on a.id = p.affiliate_id where p.status = 'pending'
+    union all
+    -- Seller
+    select jsonb_build_object('key', 'sp:' || s.id, 'view', 'sellers', 'type', 'seller', 'seller_id', s.id, 'at', s.created_at,
+      'title', 'Permohonan seller menunggu kelulusan', 'detail', s.store_name || ' · ' || s.full_name)
+      from sellers s where s.status = 'pending'
+    union all
+    select jsonb_build_object('key', 'sr:' || s.id, 'view', 'sellers', 'type', 'seller', 'seller_id', s.id, 'at', s.rename_request->>'requested_at',
+      'title', 'Permohonan tukar nama kedai', 'detail', s.store_name || ' → ' || (s.rename_request->>'name'))
+      from sellers s where s.rename_request->>'status' = 'pending'
+    union all
+    select jsonb_build_object('key', 'sb:' || s.id, 'view', 'sellers', 'type', 'seller', 'seller_id', s.id, 'at', coalesce(s.bank_updated_at, s.approved_at, s.created_at),
+      'title', 'Sahkan akaun bank seller', 'detail', s.store_name || ' · ' || coalesce(s.bank_name, ''))
+      from sellers s where s.status = 'active' and not s.bank_verified
+    union all
+    select jsonb_build_object('key', 'pr:' || p.id, 'view', 'sellers', 'type', 'product', 'pid', p.id,
+      'at', coalesce((to_jsonb(p)->>'updated_at')::timestamptz, p.created_at), 'title', 'Semak produk seller', 'detail', p.title || ' · ' || coalesce(p.seller_name, ''))
+      from products p where p.seller_id is not null and p.review_status = 'pending' and p.archived_at is null
+    union all
+    select jsonb_build_object('key', 'spo:' || p.id, 'view', 'sellers', 'type', 'seller', 'seller_id', p.seller_id, 'at', p.created_at,
+      'title', 'Bayar hak seller RM' || to_char(p.amount_sen / 100.0, 'FM999990.00'), 'detail', coalesce(s.store_name, '') || ' · ' || p.period)
+      from seller_payouts p join sellers s on s.id = p.seller_id where p.status = 'pending'
+  ) q;
+  -- Aduan & ulasan yang perlu tindakan (05-aduan.sql, 06-ulasan.sql)
+  return r || coalesce((select jsonb_agg(t) from (
+      select jsonb_build_object('key', 'cp:' || (x->>'ref'), 'view', 'complaints', 'type', 'complaint', 'ref', x->>'ref', 'at', x->>'at',
+        'title', case when x->>'title' = 'Seller lewat membalas aduan' then x->>'title' else 'Balas aduan pelanggan' end, 'detail', x->>'detail') t
+      from jsonb_array_elements(public.admin_activity_complaints(3650)) x where (x->>'action')::boolean
+      union all
+      select jsonb_build_object('key', 'rv:' || (x->>'ref'), 'view', 'reviews', 'type', 'review', 'ref', x->>'ref', 'at', x->>'at',
+        'title', 'Luluskan ulasan pelanggan', 'detail', x->>'detail')
+      from jsonb_array_elements(public.admin_activity_reviews(3650)) x where (x->>'action')::boolean) y), '[]');
+end $$;
+grant execute on function public.admin_pending_tasks() to authenticated;
+
+-- ---------------------------------------------------------------------
+-- 9. Semakan kelengkapan dokumen affiliate (admin): adakah e-mel pendaftar sudah disahkan
+-- ---------------------------------------------------------------------
+create or replace function public.admin_user_email_confirmed(p_user uuid) returns boolean
+language plpgsql stable security definer set search_path = public as $$
+begin
+  perform iq_need_admin();
+  return exists (select 1 from auth.users u where u.id = p_user and u.email_confirmed_at is not null);
+end $$;
+grant execute on function public.admin_user_email_confirmed(uuid) to authenticated;
+
+-- ---------------------------------------------------------------------
+-- 10. Maklum balas admin → affiliate (dokumen tidak lengkap / ditolak)
+--     Admin pilih perkara yang tidak lengkap + tulis sebab. Affiliate nampak di halaman affiliate
+--     dan boleh betulkan (hantar semula bank + penyata) atau mendaftar semula jika ditolak.
+-- ---------------------------------------------------------------------
+alter table public.affiliates add column if not exists feedback jsonb not null default '[]';
+alter table public.affiliates add column if not exists reject_reason text;
+
+create or replace function public.iq_aff_log(p_id uuid, p_by text, p_kind text, p_items text[], p_message text) returns void
+language sql security definer set search_path = public as $$
+  update affiliates set feedback = coalesce(feedback, '[]') || jsonb_build_array(jsonb_build_object(
+    'at', now(), 'by', p_by, 'kind', p_kind, 'items', to_jsonb(coalesce(p_items, '{}')), 'message', left(coalesce(p_message, ''), 1000)))
+  where id = p_id;
+$$;
+revoke all on function public.iq_aff_log(uuid, text, text, text[], text) from public, anon, authenticated;
+
+create or replace function public.admin_affiliate_feedback(p_id uuid, p_kind text, p_items text[], p_message text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare a affiliates; summary text;
+begin
+  perform iq_need_admin();
+  select * into a from affiliates where id = p_id for update;
+  if not found then raise exception 'Affiliate tidak ditemui.'; end if;
+  if p_kind not in ('request', 'reject') then raise exception 'Tindakan tidak dikenali.'; end if;
+  if coalesce(array_length(p_items, 1), 0) = 0 and length(trim(coalesce(p_message, ''))) < 5 then
+    raise exception 'Pilih sekurang-kurangnya satu perkara atau tulis sebab, supaya affiliate tahu apa yang perlu dibetulkan.';
+  end if;
+  summary := left(concat_ws(' — ', nullif(array_to_string(p_items, '; '), ''), nullif(trim(coalesce(p_message, '')), '')), 300);
+  if p_kind = 'request' then
+    update affiliates set bank_verified = false, bank_doc_note = summary, bank_note_at = now() where id = a.id;
+  else
+    update affiliates set status = 'rejected', reject_reason = summary, bank_doc_note = null where id = a.id;
+  end if;
+  perform iq_aff_log(a.id, 'admin', p_kind, p_items, p_message);
+  return jsonb_build_object('ok', true, 'email', a.email, 'full_name', a.full_name,
+    'message', case p_kind when 'request' then 'Maklum balas dihantar. Affiliate diminta melengkapkan dokumen.' else 'Permohonan ditolak dan sebabnya dihantar kepada affiliate.' end);
+end $$;
+grant execute on function public.admin_affiliate_feedback(uuid, text, text[], text) to authenticated;
+
+-- ---------------------------------------------------------------------
+-- 11. Maklum balas admin → seller (dokumen tidak lengkap / ditolak) + daftar semula
+--     Butiran (perkara + mesej) disimpan dalam info_request supaya seller nampak terus di halaman seller.
+-- ---------------------------------------------------------------------
+alter table public.sellers add column if not exists feedback jsonb not null default '[]';
+alter table public.sellers add column if not exists reject_reason text;
+
+create or replace function public.iq_seller_log(p_id uuid, p_by text, p_kind text, p_items text[], p_message text) returns void
+language sql security definer set search_path = public as $$
+  update sellers set feedback = coalesce(feedback, '[]') || jsonb_build_array(jsonb_build_object(
+    'at', now(), 'by', p_by, 'kind', p_kind, 'items', to_jsonb(coalesce(p_items, '{}')), 'message', left(coalesce(p_message, ''), 1000)))
+  where id = p_id;
+$$;
+revoke all on function public.iq_seller_log(uuid, text, text, text[], text) from public, anon, authenticated;
+
+-- Seller hantar dokumen tambahan → catat dalam sejarah maklum balas
+create or replace function public.sellers_feedback_reply_log() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if (old.info_request->>'responded_at') is null and (new.info_request->>'responded_at') is not null then
+    new.feedback := coalesce(new.feedback, '[]') || jsonb_build_array(jsonb_build_object('at', now(), 'by', 'seller', 'kind', 'resubmit', 'items', '[]'::jsonb,
+      'message', coalesce(nullif(new.info_request->>'reply', ''), 'Dokumen tambahan dihantar.')));
+  end if;
+  return new;
+end $$;
+drop trigger if exists sellers_feedback_reply_log on public.sellers;
+create trigger sellers_feedback_reply_log before update of info_request on public.sellers for each row execute function public.sellers_feedback_reply_log();
+
+create or replace function public.admin_seller_feedback(p_id uuid, p_kind text, p_items text[], p_message text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare s sellers; summary text;
+begin
+  perform iq_need_admin();
+  select * into s from sellers where id = p_id for update;
+  if not found then raise exception 'Seller tidak ditemui.'; end if;
+  if p_kind not in ('request', 'reject') then raise exception 'Tindakan tidak dikenali.'; end if;
+  if coalesce(array_length(p_items, 1), 0) = 0 and length(trim(coalesce(p_message, ''))) < 5 then
+    raise exception 'Pilih sekurang-kurangnya satu perkara atau tulis sebab, supaya seller tahu apa yang perlu dibetulkan.';
+  end if;
+  summary := left(concat_ws(' — ', nullif(array_to_string(p_items, '; '), ''), nullif(trim(coalesce(p_message, '')), '')), 600);
+  if p_kind = 'request' then
+    if s.status not in ('pending', 'active') then raise exception 'Hanya seller pending / aktif boleh diminta melengkapkan dokumen.'; end if;
+    update sellers set info_request = jsonb_build_object('note', summary, 'items', to_jsonb(coalesce(p_items, '{}')), 'message', trim(coalesce(p_message, '')),
+      'kind', 'request', 'at', now(), 'responded_at', null, 'reply', null) where id = s.id;
+  else
+    update sellers set status = 'rejected', reject_reason = summary,
+      info_request = jsonb_build_object('note', summary, 'items', to_jsonb(coalesce(p_items, '{}')), 'message', trim(coalesce(p_message, '')), 'kind', 'reject', 'at', now())
+    where id = s.id;
+    update products set active = false where seller_id = s.id;
+  end if;
+  perform iq_seller_log(s.id, 'admin', p_kind, p_items, p_message);
+  return jsonb_build_object('ok', true, 'email', s.email, 'store_name', s.store_name,
+    'message', case p_kind when 'request' then 'Maklum balas dihantar. Seller diminta melengkapkan dokumen.' else 'Permohonan seller ditolak dan sebabnya dihantar.' end);
+end $$;
+grant execute on function public.admin_seller_feedback(uuid, text, text[], text) to authenticated;
+
+-- Seller yang ditolak boleh mendaftar semula: rekod lama dibuang (hanya jika tiada produk / jualan)
+create or replace function public.seller_reapply_reset() returns jsonb language plpgsql security definer set search_path = public as $$
+declare s sellers;
+begin
+  if auth.uid() is null then raise exception 'Sila log masuk dahulu.'; end if;
+  select * into s from sellers where user_id = auth.uid();
+  if not found then return jsonb_build_object('ok', true); end if;
+  if s.status <> 'rejected' then raise exception 'Hanya permohonan yang ditolak boleh didaftar semula.'; end if;
+  if exists (select 1 from products where seller_id = s.id) or exists (select 1 from seller_earnings where seller_id = s.id) then
+    raise exception 'Akaun seller ini mempunyai rekod produk / jualan. Sila hubungi admin.';
+  end if;
+  delete from sellers where id = s.id;
+  return jsonb_build_object('ok', true, 'message', 'Sila isi semula borang pendaftaran seller.');
+end $$;
+grant execute on function public.seller_reapply_reset() to authenticated;
+
+-- Senarai seller untuk admin: tambah sejarah maklum balas, sebab ditolak & user_id (untuk semak e-mel disahkan)
+create or replace function public.admin_sellers() returns jsonb language plpgsql security definer set search_path = public as $$
+begin
+  perform iq_need_admin(); perform seller_mature();
+  return coalesce((select jsonb_agg(seller_public(s) || seller_stats(s.id) || jsonb_build_object('id_no', s.id_no, 'bank_account_no', s.bank_account_no,
+    'documents', s.documents, 'agreement', s.agreement, 'rate', case when s.status = 'active' then seller_rate_info(s.id) end,
+    'user_id', s.user_id, 'feedback', coalesce(s.feedback, '[]'), 'reject_reason', s.reject_reason) order by (s.status = 'pending') desc, s.created_at desc) from sellers s), '[]');
+end $$;

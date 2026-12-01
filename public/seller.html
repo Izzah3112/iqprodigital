@@ -130,9 +130,11 @@
   <div class="status-icon" id="stIcon">⏳</div>
   <h2 id="stTitle"></h2>
   <p class="muted" id="stText"></p>
+  <div class="fb-box" id="stFeedback" hidden></div>
+  <div class="actions" id="reApplyBox" hidden><button class="button primary" type="button" id="reApply">Daftar semula sebagai seller</button></div>
   <div class="info-req" id="infoReq" hidden>
-    <b>Admin memerlukan maklumat tambahan</b>
-    <p id="infoNote"></p>
+    <b>Muat naik dokumen yang diminta</b>
+    <p id="infoNote" hidden></p>
     <form id="moreDocs" class="stack">
       <label class="field"><span>Muat naik dokumen <span class="hint">JPG, PNG atau PDF, maksimum 5MB</span></span><input type="file" name="docs" accept="image/*,.pdf" multiple required></label>
       <label class="field"><span>Jenis dokumen</span><select name="type"><option value="ic">Kad pengenalan / pasport</option><option value="bank">Penyata bank</option><option value="ssm">Pendaftaran SSM</option><option value="other" selected>Dokumen tambahan</option></select></label>

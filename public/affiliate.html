@@ -87,7 +87,18 @@
   <div class="status-icon" id="stIcon">⏳</div>
   <h2 id="stTitle"></h2>
   <p class="muted" id="stText"></p>
-  <div class="actions"><a class="btn-sm" href="index.html">Kembali ke kedai</a></div>
+  <div class="fb-box" id="stFeedback" hidden></div>
+  <form id="fixForm" class="stack fix-form" hidden>
+    <h3 style="margin:0;font-size:15px">Hantar semula maklumat bank & penyata</h3>
+    <div class="grid-2">
+      <label class="field"><span>Bank</span><select name="bank_name" required><option value="">Pilih bank</option></select></label>
+      <label class="field"><span>Nama pemegang akaun</span><input name="bank_account_name" required autocomplete="off"></label>
+    </div>
+    <label class="field"><span>No. akaun bank</span><input name="bank_account_no" required inputmode="numeric" autocomplete="off" pattern="[0-9 \-]{8,24}"></label>
+    <label class="field doc-field"><span>Penyata bank <span class="hint">PDF / JPG / PNG, maks 4MB — nama pemegang &amp; no. akaun mesti jelas</span></span><input type="file" name="bank_doc" required accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"></label>
+    <button class="button primary full" type="submit">Hantar semula untuk semakan</button>
+  </form>
+  <div class="actions"><button class="button primary" type="button" id="reJoin" hidden>Daftar semula sebagai affiliate</button><a class="btn-sm" href="index.html">Kembali ke kedai</a></div>
 </div>
 
 <!-- Dashboard affiliate -->

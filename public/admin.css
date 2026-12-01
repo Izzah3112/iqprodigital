@@ -263,3 +263,44 @@ dialog.sheet .check,.panel .check{color:inherit}
 .rev-summary{border:1px solid var(--line-2);border-radius:14px;padding:12px 14px;margin:0 0 14px;background:rgba(155,123,255,.05)}
 .rs-head{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.rs-head b{margin-right:6px}
 .rs-list{margin:8px 0 0;padding-left:18px;display:grid;gap:4px;font-size:13px}
+/* ---- sidebar boleh scroll supaya "Log keluar" sentiasa boleh dicapai + akaun di bar atas ---- */
+.admin-side{overflow-y:auto;overscroll-behavior:contain}
+.top-right{display:flex;align-items:center;gap:10px}
+.top-acct{display:flex;align-items:center;gap:8px;padding:5px 6px 5px 12px;border-radius:999px;background:#fff;border:1px solid var(--line-2);font-size:13px;box-shadow:0 4px 14px rgba(27,22,64,.05)}
+.top-acct .ta-mail{max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted)}
+.top-acct .btn-sm{border-radius:999px}
+@media(max-width:760px){.top-acct .ta-mail,.top-acct .ta-ic{display:none}}
+/* ---- tugasan belum selesai ---- */
+.alert-banner.has-tasks{border-color:rgba(155,123,255,.45);background:linear-gradient(120deg,#f4efff,#fff7ef)}
+.task-sheet{width:min(620px,calc(100% - 24px))}
+.tk-group{margin:0 0 16px}
+.tk-group h3{display:flex;align-items:center;gap:8px;font-size:14.5px;margin:0 0 8px}
+.tk-group h3 .nav-badge{margin-left:0}
+.tk-item{display:flex;width:100%;align-items:center;justify-content:space-between;gap:12px;text-align:left;padding:11px 13px;margin:0 0 7px;border-radius:12px;border:1px solid var(--line-2);background:#fff;cursor:pointer;font:inherit}
+.tk-item:hover{border-color:#9b7bff;background:rgba(155,123,255,.06)}
+.tk-txt b{display:block;font-size:13.5px}.tk-txt small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.tk-meta{display:grid;justify-items:end;gap:3px;white-space:nowrap}.tk-meta time{font-size:11.5px;color:var(--muted)}
+.tk-go{font-size:12.5px;font-weight:700;color:#5b3fd1}
+/* ---- semakan kelengkapan dokumen ---- */
+.doc-check{border-radius:14px;padding:12px 16px;margin:0 0 16px;border:1px solid}
+.doc-check.ok{border-color:rgba(84,185,149,.5);background:rgba(84,185,149,.08)}
+.doc-check.bad{border-color:rgba(224,36,94,.45);background:rgba(224,36,94,.06)}
+.doc-check .dc-head b{font-size:14.5px}
+.doc-check ul{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:6px 16px;font-size:13.5px}
+.doc-check li{display:flex;gap:8px;align-items:baseline}
+.doc-check li span{width:18px;height:18px;flex:none;border-radius:50%;display:inline-grid;place-items:center;font-size:11px;font-weight:800;color:#fff;background:#b9b5d6}
+.doc-check li.ok span{background:#3aa57c}.doc-check li.bad span{background:#d3245c}.doc-check li.warn span{background:#e0a020}
+.doc-check li.bad{color:#9d1a48;font-weight:600}.doc-check li small{color:var(--muted);font-weight:400}
+.doc-chip{display:inline-block;font-size:11px;font-weight:700;padding:1px 7px;border-radius:999px;margin-left:4px;vertical-align:1px}
+.doc-chip.ok{background:rgba(84,185,149,.15);color:#1f7a57}.doc-chip.bad{background:rgba(224,36,94,.12);color:#b3285e}
+#adActions button[disabled]{opacity:.55;cursor:not-allowed}
+/* ---- maklum balas dokumen affiliate ---- */
+.fb-kind{display:flex;flex-wrap:wrap}
+.fb-items{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:4px 14px;margin-top:8px}
+.fb-items .check-line{font-size:13.5px}
+.fb-thread{margin:0 0 16px}.fb-thread h3{font-size:14.5px;margin:0 0 8px}
+.fb-msg{border:1px solid var(--line-2);border-radius:12px;padding:10px 13px;margin:0 0 8px;background:#fff;font-size:13.5px}
+.fb-msg.admin{border-left:4px solid #9b7bff}.fb-msg.affiliate{border-left:4px solid #3aa57c;background:rgba(84,185,149,.05)}
+.fb-top{display:flex;justify-content:space-between;gap:10px}.fb-top time{font-size:12px;color:var(--muted)}
+.fb-msg ul{margin:6px 0 0;padding-left:18px}.fb-msg p{margin:6px 0 0;white-space:pre-wrap}
+.button.danger-solid{background:#c2245c;color:#fff;border:0}

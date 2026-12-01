@@ -8,7 +8,7 @@
   async function refreshCpBadge() {
     try { rows = await arpc("admin_complaints"); } catch { return; }
     const n = rows.filter(todo).length;
-    $("#cpBadge").hidden = !n; $("#cpBadge").textContent = n;
+    $("#cpBadge").hidden = !n; $("#cpBadge").textContent = n; window.applyTaskBadges?.();
     $("#cpTodo").hidden = !n; $("#cpTodo").textContent = n;
   }
   window.refreshCpBadge = refreshCpBadge;

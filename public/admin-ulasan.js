@@ -7,7 +7,7 @@
   async function refreshRvBadge() {
     try { rows = await arpc("admin_reviews"); } catch { return; }
     const n = rows.filter(r => r.status === "pending").length;
-    $("#rvBadge").hidden = !n; $("#rvBadge").textContent = n;
+    $("#rvBadge").hidden = !n; $("#rvBadge").textContent = n; window.applyTaskBadges?.();
     $("#rvTodo").hidden = !n; $("#rvTodo").textContent = n;
   }
 

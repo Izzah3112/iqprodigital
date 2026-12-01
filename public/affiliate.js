@@ -42,8 +42,42 @@ function renderStatus(a) {
     suspended: ["!", "Akaun affiliate digantung", "Kod " + (a.code || "") + " tidak lagi boleh digunakan untuk pembelian baharu" + (a.suspended_reason ? " (sebab: " + a.suspended_reason + ")" : "") + ". Baki komisen ditahan sehingga semakan selesai."],
   }[a.status];
   $("#stIcon").textContent = M[0]; $("#stTitle").textContent = M[1]; $("#stText").textContent = M[2];
+  // Maklum balas admin (dokumen tidak lengkap / sebab ditolak)
+  const fb = (a.feedback || []).filter(f => f.by === "admin").pop();
+  const needFix = a.status === "pending" && a.bank_doc_note, rejected = a.status === "rejected";
+  if (rejected) $("#stText").textContent = "Maaf, permohonan affiliate anda tidak diluluskan. Sila semak sebab di bawah — anda boleh mendaftar semula dengan maklumat yang betul.";
+  if (needFix) { $("#stIcon").textContent = "📝"; $("#stTitle").textContent = "Dokumen perlu dilengkapkan"; $("#stText").textContent = "Admin telah menyemak permohonan anda. Sila betulkan perkara di bawah dan hantar semula."; }
+  $("#stFeedback").hidden = !(fb && (needFix || rejected));
+  if (fb) $("#stFeedback").innerHTML = feedbackHtml(fb);
+  $("#fixForm").hidden = !needFix;
+  if (needFix) { fillBanks($("#fixForm").bank_name); $("#fixForm").bank_account_name.value = a.bank_account_name || a.full_name || ""; }
+  $("#reJoin").hidden = !rejected;
   show("vStatus");
 }
+function feedbackHtml(fb) {
+  return '<div class="fb-title">📨 Maklum balas daripada admin <time>' + DATE.format(new Date(fb.at)) + "</time></div>" +
+    ((fb.items || []).length ? '<b class="fb-lbl">Perkara yang perlu dibetulkan:</b><ul>' + fb.items.map(i => "<li>" + esc(i) + "</li>").join("") + "</ul>" : "") +
+    (fb.message ? '<b class="fb-lbl">Mesej admin:</b><p>' + esc(fb.message) + "</p>" : "");
+}
+function fillBanks(sel) {
+  if (sel.options.length > 1) return;
+  const src = $("#applyForm").bank_name;
+  [...src.options].slice(1).forEach(o => sel.add(new Option(o.text, o.value)));
+}
+$("#fixForm").addEventListener("submit", async e => {
+  e.preventDefault(); const f = e.target, b = f.querySelector("[type=submit]"); b.disabled = true; b.textContent = "Menghantar…";
+  try {
+    const doc = await uploadBankDoc(f.bank_doc.files[0]);
+    const r = await rpc("affiliate_change_bank", { bank_name: f.bank_name.value, bank_account_name: f.bank_account_name.value.trim(), bank_account_no: f.bank_account_no.value, bank_doc: doc });
+    toast(r.message, "good"); f.reset(); load();
+  } catch (err) { toast(err.message, "bad"); }
+  b.disabled = false; b.textContent = "Hantar semula untuk semakan";
+});
+$("#reJoin").addEventListener("click", async () => {
+  const st = await publicSettings(); renderTerms(st); setGuest(false);
+  const s = await BD.session(); $("#applyForm").full_name.value = s?.user?.user_metadata?.full_name || "";
+  show("vApply"); BD.fillAcctEmail(); window.scrollTo({ top: 0, behavior: "smooth" });
+});
 
 function renderMember(m, a) {
   const card = $("#memberCard");
@@ -148,7 +182,9 @@ async function renderDash(d) {
   $("#shareWa").href = "https://wa.me/?text=" + encodeURIComponent("Bahan digital untuk belajar & berkarya di IQ Pro Digital 👇\n" + link + "\nGuna kod " + a.code + " semasa checkout.");
   $("#copyCode").onclick = () => copy(a.code, "Kod referral");
   $("#bankWarn").hidden = a.bank_verified;
-  $("#bankWarn").textContent = a.bank_doc_note
+  const lastFb = (a.feedback || []).filter(f => f.by === "admin" && f.kind === "request").pop();
+  if (a.bank_doc_note && lastFb) { $("#bankWarn").innerHTML = feedbackHtml(lastFb) + '<p style="margin:8px 0 0">Sila hantar semula maklumat bank dan penyata yang betul di bahagian <b>Akaun bank penerima</b> (bawah).</p>'; $("#bankWarn").classList.add("bad"); }
+  else $("#bankWarn").textContent = a.bank_doc_note
     ? "Admin minta anda kemas kini akaun bank: " + a.bank_doc_note + " — sila hantar semula maklumat bank dan penyata yang betul di bahagian Akaun bank penerima (bawah)."
     : !a.bank_doc_path ? "Sila muat naik penyata bank di bahagian Akaun bank penerima (bawah). Komisen tetap direkodkan, tetapi bayaran hanya dibuat selepas akaun bank disahkan."
     : "Akaun bank anda sedang disemak oleh admin berdasarkan penyata yang dimuat naik. Komisen tetap direkodkan, dan bayaran dibuat selepas akaun bank disahkan.";

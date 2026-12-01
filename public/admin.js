@@ -40,7 +40,7 @@ async function gate() {
     $("#gateForm").hidden = true; $("#gateActions").hidden = false; return;
   }
   $("#gate").hidden = true; $("#shell").hidden = false;
-  $("#adminEmail").textContent = s.user.email;
+  $("#adminEmail").textContent = s.user.email; $("#topEmail").textContent = s.user.email;
   show("overview"); refreshAffBadge(); window.refreshSelBadge?.(); window.startAdminAlerts?.(s.user.id);
 }
 $("#gateForm").addEventListener("submit", async e => {
@@ -50,6 +50,7 @@ $("#gateForm").addEventListener("submit", async e => {
 });
 $("#gateLogout").addEventListener("click", async () => { await sb.auth.signOut(); location.reload(); });
 $("#logout").addEventListener("click", async () => { await sb.auth.signOut(); location.reload(); });
+$("#topLogout").addEventListener("click", async () => { await sb.auth.signOut(); location.reload(); });
 
 // ======================= Navigation =======================
 const loaders = {};
@@ -203,7 +204,7 @@ window.adminDeleteProduct = async (p, after) => {
     try { if (r.files.file) await sb.storage.from("product-files").remove([r.files.file]);
       const imgs = [r.files.image, ...(r.files.gallery || [])].filter(Boolean); if (imgs.length) await sb.storage.from("product-images").remove(imgs); } catch {}
   }
-  toast(r.message, "good"); after && after(); return true;
+  toast(r.message, "good"); after && after(); window.refreshAdminTasks?.(); return true;
 };
 $("#prodRows").addEventListener("click", e => { const b = e.target.closest("[data-del]"); if (b) window.adminDeleteProduct(allProducts.find(p => p.id === b.dataset.del), () => loaders.products()); });
 $("#newProduct").addEventListener("click", () => openProduct(null));
@@ -479,7 +480,15 @@ cf.addEventListener("submit", async e => {
 
 // ======================= Affiliates =======================
 let affs = [], coms = [], affTab = "list";
-const arpc = async (n, a) => { const { data, error } = await sb.rpc(n, a); if (error) throw new Error(error.message); return data; };
+// Selepas sebarang tindakan admin (lulus, sahkan, bayar, padam …), kemas kini senarai tugasan & badge
+let taskT = 0;
+const arpc = async (n, a) => {
+  const { data, error } = await sb.rpc(n, a); if (error) throw new Error(error.message);
+  if (/^admin_/.test(n) && /(action|bank|delete|feature|review|payout|approve|reject|verify|rename|mark|pay|settle|reply|status|suspend)/.test(n) && n !== "admin_pending_tasks" && n !== "admin_affiliate_bank_queue") {
+    clearTimeout(taskT); taskT = setTimeout(() => window.refreshAdminTasks?.(), 600);
+  }
+  return data;
+};
 $$("#affSeg button").forEach(b => b.addEventListener("click", () => {
   affTab = b.dataset.aff; $$("#affSeg button").forEach(x => x.classList.toggle("active", x === b));
   $$("[data-aff-panel]").forEach(p => (p.hidden = p.dataset.affPanel !== affTab));
@@ -487,7 +496,7 @@ $$("#affSeg button").forEach(b => b.addEventListener("click", () => {
 }));
 
 async function refreshAffBadge() {
-  try { const list = await arpc("admin_affiliates"); const n = list.filter(a => a.status === "pending").length; $("#affBadge").hidden = !n; $("#affBadge").textContent = n; } catch {}
+  try { const list = await arpc("admin_affiliates"); const n = list.filter(a => a.status === "pending").length; $("#affBadge").hidden = !n; $("#affBadge").textContent = n; window.applyTaskBadges?.(); } catch {}
 }
 
 loaders.affiliates = async () => {
@@ -499,7 +508,7 @@ loaders.affiliates = async () => {
     $("#aSales").textContent = rm(affs.reduce((x, a) => x + a.sales_sen, 0)); $("#aOrders").textContent = affs.reduce((x, a) => x + a.orders, 0) + " pesanan";
     $("#aOwed").textContent = rm(sum("pending") + sum("approved")); $("#aOwedN").textContent = rm(sum("pending")) + " pending · " + rm(sum("approved")) + " diluluskan";
     $("#aPaid").textContent = rm(sum("paid")); $("#aPaidN").textContent = coms.filter(c => c.status === "paid").length + " komisen";
-    $("#affBadge").hidden = !pend.length; $("#affBadge").textContent = pend.length;
+    $("#affBadge").hidden = !pend.length; $("#affBadge").textContent = pend.length; window.applyTaskBadges?.();
     ({ list: renderAffs, coms: renderComs, pay: loadPayouts, set: loadAffSettings })[affTab]();
   } catch (e) { fail(e); }
 };
@@ -517,7 +526,7 @@ function renderAffs() {
     return `<tr><td><b>${esc(a.full_name)}</b><br><small class="muted">${esc(a.email)} · ${esc(a.promo_channel || "")}</small>${flags.length ? `<br><span class="flag">⚠ ${esc(flags.join(", "))}</span>` : ""}</td>
       <td>${a.code ? `<code>${esc(a.code)}</code>` : '<span class="muted">—</span>'}</td>
       <td><span class="pill ${a.status}">${ASTATUS[a.status]}</span>${a.status === "active" ? `<br><small class="${a.membership_state === "active" ? "muted" : "flag"}">${MSTATE[a.membership_state]}${a.membership_expires_at ? " · " + DATE.format(new Date(a.membership_expires_at)) : ""}</small>` : ""}${a.suspended_reason ? `<br><small class="muted">${esc(a.suspended_reason)}</small>` : ""}</td>
-      <td>${esc(a.bank_name)} ····${esc(a.bank_account_last4)}<br>${a.bank_verified ? '<small class="muted">✓ disahkan</small>' : a.bank_doc_note ? '<small class="flag">diminta betulkan</small>' : a.bank_doc_path ? '<small class="flag">penyata menunggu semakan</small>' : '<small class="flag">tiada penyata</small>'}</td>
+      <td>${esc(a.bank_name)} ····${esc(a.bank_account_last4)} ${(() => { const c = window.affDocCheck?.(a, { emailOk: null, paid: a.membership_state && a.membership_state !== "unpaid" }); return c ? (c.complete ? '<span class="doc-chip ok" title="Dokumen lengkap">📄 Lengkap</span>' : '<span class="doc-chip bad" title="' + esc(c.missing.map(m => m.label).join(", ") || "Penyata ditolak") + '">⚠ Tak lengkap</span>') : ""; })()}<br>${a.bank_verified ? '<small class="muted">✓ disahkan</small>' : a.bank_doc_note ? '<small class="flag">diminta betulkan</small>' : a.bank_doc_path ? '<small class="flag">penyata menunggu semakan</small>' : '<small class="flag">tiada penyata</small>'}</td>
       <td class="num">${a.clicks}</td><td class="num">${a.orders}</td><td class="num">${rm(a.sales_sen)}</td><td class="num">${rm(a.pending_sen + a.approved_sen + a.paid_sen)}</td>
       <td><div class="act-row">${acts}</div></td></tr>`;
   }).join("") : '<tr><td colspan="9"><div class="empty-box">Tiada affiliate ditemui.</div></td></tr>';

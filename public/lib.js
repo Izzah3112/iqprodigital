@@ -13,7 +13,11 @@ window.BD = (() => {
     }
     localStorage.setItem(IDLE_KEY, String(Date.now()));
   } catch {}
-  const sb = ready ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey) : null;
+  // Panel admin guna sesi berasingan bagi setiap tab (sessionStorage): tab admin tidak berkongsi log masuk
+  // dengan tab kedai / affiliate / seller, dan tab admin baharu sentiasa bermula dengan log masuk semula.
+  const isAdminPage = /\/admin(\.html)?$/.test(location.pathname);
+  const sbOpts = isAdminPage ? { auth: { storage: window.sessionStorage, storageKey: "iq-admin-auth", persistSession: true } } : undefined;
+  const sb = ready ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, sbOpts) : null;
 
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
   const rm = sen => "RM" + ((sen || 0) / 100).toFixed(2);

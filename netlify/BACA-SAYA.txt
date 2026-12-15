@@ -1,0 +1,26 @@
+KEMASKINI SEMUA — IQ Pro Digital (15 Dis 2026)
+Payment gateway UTAMA: CHIP · Simpanan: senangPay · E-mel rasmi: customerservices@iqprodigital.com
+
+A. PASANG KOD
+1) Buka https://github.dev/Izzah3112/iqprodigital
+2) Seret folder public, netlify, supabase dari zip ini ke panel kiri → "Replace".
+3) Source Control → mesej "kemaskini semua + CHIP + email" → Commit & Push.
+4) Supabase → SQL Editor → tampal isi supabase/07-kemaskini.sql → Run (selamat diulang).
+   (SQL ini juga tukar e-mel rasmi dalam Tetapan Kedai & butiran perjanjian kepada customerservices@iqprodigital.com)
+
+B. CHIP (gateway utama)
+1) Daftar di https://portal.chip-in.asia
+2) Kunci TEST dahulu: Developers → API Keys → salin Brand ID & Secret Key.
+3) Netlify → Site configuration → Environment variables:
+      CHIP_BRAND_ID   = Brand ID
+      CHIP_SECRET_KEY = Secret Key   (RAHSIA — jangan screenshot / kongsi kepada sesiapa)
+4) Deploys → Trigger deploy → Deploy site. Uji satu pembelian, kemudian tukar kepada kunci LIVE.
+
+C. E-MEL (selepas domain di Resend "Verified")
+   Netlify env:  MAIL_FROM   = IQ Pro Digital <customerservices@iqprodigital.com>
+                 ADMIN_EMAIL = customerservices@iqprodigital.com
+   Supabase → Authentication → Emails → SMTP Settings → custom SMTP:
+                 host smtp.resend.com · port 465 · user resend · password = API key Resend
+                 sender customerservices@iqprodigital.com
+
+D. TUKAR GATEWAY (pilihan): Netlify → PAYMENT_GATEWAY = chip / senangpay / toyyibpay → Trigger deploy.

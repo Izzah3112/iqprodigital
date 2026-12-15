@@ -1,4 +1,4 @@
-// IQ Pro Digital — halaman selepas ToyyibPay (semak status pesanan)
+// IQ Pro Digital — halaman selepas payment gateway (semak status pesanan)
 const { ready, esc, rm, $, api, cart } = BD;
 const id = new URLSearchParams(location.search).get("order");
 const set = (icon, cls, title, text, actions) => {

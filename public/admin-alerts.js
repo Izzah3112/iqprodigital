@@ -106,7 +106,7 @@
 
   // ---------- Tugasan BELUM SELESAI: badge menu kekal selagi kerja belum dibuat ----------
   let tasks = null;
-  const BADGE = { affiliates: "#affBadge", sellers: "#selBadge", complaints: "#cpBadge", reviews: "#rvBadge" };
+  const BADGE = { affiliates: "#affBadge", sellers: "#selBadge", complaints: "#cpBadge", reviews: "#rvBadge", activity: "#actBadge" };
   window.applyTaskBadges = () => {
     if (!tasks) return;
     Object.entries(BADGE).forEach(([v, sel]) => { const n = tasks.filter(t => t.view === v).length, el = $(sel); if (el) { el.hidden = !n; el.textContent = n; } });
@@ -116,7 +116,7 @@
     window.applyTaskBadges(); paint();
   }
   window.refreshAdminTasks = pollTasks;
-  const GROUP = [["affiliates", "🔗 Affiliate"], ["sellers", "🏪 Seller & produk"], ["complaints", "💬 Aduan"], ["reviews", "⭐ Ulasan"]];
+  const GROUP = [["affiliates", "🔗 Affiliate"], ["sellers", "🏪 Seller & produk"], ["complaints", "💬 Aduan"], ["reviews", "⭐ Ulasan"], ["activity", "🔴 Ahli tidak aktif"]];
   function openTasks() {
     let d = $("#taskDialog");
     if (!d) {

@@ -30,12 +30,15 @@ function renderTerms(st) {
     "Komisen dipindahkan ke akaun bank anda pada " + st.payout_day + " haribulan setiap bulan (minimum " + rm(st.min_payout_sen) + "). Akaun bank perlu disahkan admin dahulu.",
     "Pesanan yang di-refund — komisen dibatalkan atau ditolak semula.",
     "Pembelian menggunakan kod sendiri tidak layak komisen.",
+    "Akaun affiliate kekal aktif sepanjang tempoh keahlian (1 tahun) walaupun tiada jualan. Akaun dikira tidak aktif hanya selepas keahlian tamat dan tidak diperbaharui.",
     "Spam, maklumat palsu atau penipuan boleh menyebabkan akaun digantung.",
   ].map(t => "<li>" + esc(t) + "</li>").join("");
   $("#termsList2").innerHTML = $("#termsList").innerHTML;
 }
 
+let curAff = null;
 function renderStatus(a) {
+  curAff = a;
   const M = {
     pending: ["⏳", "Permohonan sedang disemak", "Terima kasih, " + (a.full_name || "") + ". Admin akan menyemak permohonan anda. Selepas diluluskan, anda bayar yuran keahlian dan dashboard affiliate terus dibuka."],
     rejected: ["✕", "Permohonan tidak diluluskan", "Maaf, permohonan affiliate anda tidak diluluskan buat masa ini. Hubungi kami jika anda mempunyai pertanyaan."],
@@ -50,7 +53,15 @@ function renderStatus(a) {
   $("#stFeedback").hidden = !(fb && (needFix || rejected));
   if (fb) $("#stFeedback").innerHTML = feedbackHtml(fb);
   $("#fixForm").hidden = !needFix;
-  if (needFix) { fillBanks($("#fixForm").bank_name); $("#fixForm").bank_account_name.value = a.bank_account_name || a.full_name || ""; }
+  if (needFix) {
+    const f = $("#fixForm"); fillBanks(f.bank_name);
+    f.full_name.value = a.full_name || ""; f.phone.value = a.phone || ""; f.promo_channel.value = a.promo_channel || "";
+    f.bank_name.value = a.bank_name || ""; f.bank_account_name.value = a.bank_account_name || a.full_name || ""; f.bank_account_no.value = "";
+    $("#fixAccHint").textContent = a.bank_account_last4 ? "sekarang ····" + a.bank_account_last4 + " — biarkan kosong jika betul" : "";
+    const t = [...((fb && fb.items) || []), (fb && fb.message) || "", a.bank_doc_note || ""].join(" ").toLowerCase();
+    $("#fixProfile").open = /nama penuh|telefon|saluran|promosi/.test(t);
+    $("#fixBank").open = /bank|penyata|akaun|pemegang/.test(t) || !$("#fixProfile").open;
+  }
   $("#reJoin").hidden = !rejected;
   show("vStatus");
 }
@@ -67,11 +78,13 @@ function fillBanks(sel) {
 $("#fixForm").addEventListener("submit", async e => {
   e.preventDefault(); const f = e.target, b = f.querySelector("[type=submit]"); b.disabled = true; b.textContent = "Menghantar…";
   try {
-    const doc = await uploadBankDoc(f.bank_doc.files[0]);
-    const r = await rpc("affiliate_change_bank", { bank_name: f.bank_name.value, bank_account_name: f.bank_account_name.value.trim(), bank_account_no: f.bank_account_no.value, bank_doc: doc });
+    const a = curAff || {}, info = {};
+    ["full_name", "phone", "promo_channel", "bank_name", "bank_account_name", "bank_account_no"].forEach(k => { const v = (f[k].value || "").trim(); if (v && v !== String(a[k] || "")) info[k] = v; });
+    const doc = f.bank_doc.files[0] ? await uploadBankDoc(f.bank_doc.files[0]) : null;
+    const r = await rpc("affiliate_resubmit", { p_info: info, p_bank_doc: doc });
     toast(r.message, "good"); f.reset(); load();
   } catch (err) { toast(err.message, "bad"); }
-  b.disabled = false; b.textContent = "Hantar semula untuk semakan";
+  b.disabled = false; b.textContent = "Hantar pembetulan";
 });
 $("#reJoin").addEventListener("click", async () => {
   const st = await publicSettings(); renderTerms(st); setGuest(false);
@@ -94,7 +107,7 @@ function renderMember(m, a) {
   $("#mAccess").textContent = m.active ? m.access_count + " produk (sedia ada " + D(m.access_cutoff) + ")" : "—";
   $("#mExp").textContent = m.expires_at ? D(m.expires_at) : "—";
   $("#payMember").hidden = !m.can_pay;
-  $("#payMember").textContent = (m.state === "unpaid" ? "Bayar " : "Renew ") + rm(m.fee_sen) + " — ToyyibPay";
+  $("#payMember").textContent = (m.state === "unpaid" ? "Bayar " : "Renew ") + rm(m.fee_sen) + " — FPX / kad";
   $("#openLib").hidden = !m.active;
   $("#mHint").textContent = m.can_pay ? "Bayaran tahunan. Selepas bayaran disahkan, akses dibuka serta-merta." : m.active ? "Renew dibuka 30 hari sebelum tamat." : "";
 }
@@ -179,6 +192,7 @@ async function renderDash(d) {
   $("#dCode").textContent = a.code;
   const link = shopUrl(a.code);
   $("#dLink").value = link;
+  if (window.renderAffKpi) window.renderAffKpi(a.code);
   $("#shareWa").href = "https://wa.me/?text=" + encodeURIComponent("Bahan digital untuk belajar & berkarya di IQ Pro Digital 👇\n" + link + "\nGuna kod " + a.code + " semasa checkout.");
   $("#copyCode").onclick = () => copy(a.code, "Kod referral");
   $("#bankWarn").hidden = a.bank_verified;
@@ -289,6 +303,7 @@ $("#applyForm").addEventListener("submit", async e => {
   e.preventDefault(); const f = e.target, b = f.querySelector("[type=submit]");
   b.disabled = true; b.textContent = "Menghantar…";
   try {
+    inviteCode(f);
     if (guest) {
       if (f.email.value.trim().toLowerCase() !== f.email2.value.trim().toLowerCase()) throw new Error("E-mel tidak sama. Sila taip semula e-mel anda.");
       if (f.password.value !== f.password2.value) throw new Error("Kata laluan tidak sama. Sila taip semula.");
@@ -300,7 +315,7 @@ $("#applyForm").addEventListener("submit", async e => {
       b.textContent = "Mendaftar…";
       const r = await api("affiliate-signup", { email: f.email.value.trim(), password: f.password.value, full_name: f.full_name.value.trim(), phone: f.phone.value.trim(),
         promo_channel: f.promo_channel.value.trim(), bank_name: f.bank_name.value, bank_account_name: f.bank_account_name.value.trim(), bank_account_no: f.bank_account_no.value,
-        agree: f.agree.checked, doc: { type, data: await readB64(file) } });
+        agree: f.agree.checked, doc: { type, data: await readB64(file) }, ref: inviteCode(f) || undefined });
       try { sessionStorage.setItem("iq_aff_signup", JSON.stringify({ email: r.email, confirm: r.confirm })); } catch {}
       b.textContent = "Ke halaman bayaran…"; location.href = r.redirect; return;
     }
@@ -309,6 +324,7 @@ $("#applyForm").addEventListener("submit", async e => {
     b.textContent = "Mendaftar…";
     const r = await rpc("affiliate_join", { full_name: f.full_name.value.trim(), phone: f.phone.value.trim(), promo_channel: f.promo_channel.value.trim(),
       bank_name: f.bank_name.value, bank_account_name: f.bank_account_name.value.trim(), bank_account_no: f.bank_account_no.value, bank_doc: doc, agree: f.agree.checked });
+    if (inviteCode(f)) await rpc("affiliate_set_inviter", { p_code: inviteCode(f) }).catch(() => {});
     toast(r.message, "good");
     await load(); window.scrollTo({ top: 0, behavior: "smooth" });
   } catch (err) { toast(err.message, "bad"); }
@@ -343,3 +359,28 @@ document.addEventListener("click", e => {
 
 if (ready) sb.auth.onAuthStateChange(ev => { if (ev === "SIGNED_OUT") load(); });
 load(); BD.syncAccountLink();
+
+// ---------- Kod jemputan affiliate (affiliate B diajak oleh affiliate A) ----------
+const inviteCode = f => {
+  const c = BD.cleanCode((f.invite_code && f.invite_code.value) || "");
+  if (c && $("#invCheck")?.classList.contains("bad")) throw new Error("Kod jemputan affiliate tidak ditemui. Betulkan atau kosongkan ruangan itu.");
+  return c;
+};
+(() => {
+  const f = $("#applyForm"); if (!f || !f.invite_code) return;
+  const inp = f.invite_code, out = $("#invCheck");
+  let t;
+  const check = async () => {
+    const c = BD.cleanCode(inp.value);
+    if (!c) { out.textContent = ""; out.className = "inv-check"; return; }
+    try {
+      const { data } = await sb.rpc("affiliate_invite_check", { p_code: c });
+      out.textContent = data && data.ok ? "✓ Anda dijemput oleh " + data.name : "Kod affiliate tidak ditemui — semak semula atau biarkan kosong.";
+      out.className = "inv-check " + (data && data.ok ? "ok" : "bad");
+    } catch { out.textContent = ""; }
+  };
+  inp.addEventListener("input", () => { clearTimeout(t); t = setTimeout(check, 450); });
+  // isi automatik jika datang melalui pautan jemputan (?ref=KOD) dan kod itu milik affiliate
+  const pre = BD.ref.get();
+  if (pre && !inp.value) { inp.value = pre; check().then(() => { if (!out.classList.contains("ok")) { inp.value = ""; out.textContent = ""; } }); }
+})();

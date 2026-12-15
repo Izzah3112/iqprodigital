@@ -11,7 +11,7 @@ const DECLS = [
   "Semua maklumat dan dokumen yang saya kemukakan adalah benar, tepat dan milik saya.",
   "Setiap produk yang saya senaraikan adalah karya asli saya atau produk yang saya ada lesen bertulis untuk dijual semula.",
   "Produk saya tidak mengandungi kandungan cetak rompak, salinan, memudaratkan atau menyalahi undang-undang dan berfungsi seperti yang diterangkan.",
-  "Saya bersetuju IQ Pro Digital mengambil Komisen Platform mengikut kadar dalam Jadual 1 ({pct}) bagi setiap jualan produk saya.",
+  "Saya bersetuju IQ Pro Digital mengambil Bahagian Platform mengikut kadar dalam Jadual 1 ({pct}) bagi setiap jualan produk saya.",
   "Saya faham Komisen Affiliate yang saya tetapkan ditolak daripada bahagian saya, dan settlement dibuat bulanan selepas Tempoh Tahanan.",
   "Saya faham IQ Pro Digital boleh menahan jumlah yang dipertikaikan dan menolak refund serta chargeback yang berpunca daripada saya daripada settlement saya.",
   "Saya faham saya bertanggungjawab membayar pampasan kepada IQ Pro Digital bagi kerugian sebenar akibat penipuan, pelanggaran hak, pelanggaran perjanjian atau kecuaian saya, dan tindakan undang-undang boleh diambil terhadap saya.",
@@ -32,7 +32,7 @@ function splitHtml(priceSen, affPct, st, pctOverride) {
   const pct = pctOverride ?? curPct(st);
   const plat = Math.round(priceSen * pct / 100), af = Math.round(priceSen * (affPct || 0) / 100);
   const row = (k, v, cls = "") => '<div class="split-row ' + cls + '"><span>' + k + "</span><b>" + v + "</b></div>";
-  return row("Harga dibayar pelanggan", rm(priceSen)) + row("Komisen platform " + pct + "%", "−" + rm(plat), "minus") +
+  return row("Harga dibayar pelanggan", rm(priceSen)) + row("Bahagian platform " + pct + "%", "−" + rm(plat), "minus") +
     (affPct ? row("Komisen affiliate " + affPct + "% <small>(hanya jika jualan melalui affiliate)</small>", "−" + rm(af), "minus") : "") +
     row("Hak anda" + (affPct ? " (jualan affiliate)" : ""), rm(priceSen - plat - af), "total") +
     (affPct ? row("Hak anda (jualan biasa)", rm(priceSen - plat), "alt") : "");
@@ -72,7 +72,7 @@ function renderApply(d) {
   f.full_name.value = d.profile?.full_name || ""; f.phone.value = d.profile?.phone || "";
   $("#termsList").innerHTML = [
     "Pendaftaran percuma — tiada yuran bulanan atau tahunan.",
-    (st.intro_pct && st.tiers && st.intro_pct < st.tiers[0].pct ? "Komisen platform pengenalan " + st.intro_pct + "% untuk " + st.intro_days + " hari pertama selepas akaun diluluskan. " : "") +
+    (st.intro_pct && st.tiers && st.intro_pct < st.tiers[0].pct ? "Bahagian platform pengenalan " + st.intro_pct + "% untuk " + st.intro_days + " hari pertama selepas akaun diluluskan. " : "") +
       (st.intro_pct && st.tiers && st.intro_pct < st.tiers[0].pct ? "Selepas itu komisen" : "Komisen") + " ikut jualan bersih bulan lepas: " + tierTxt(st) + ". Dikira daripada harga yang dibayar pelanggan (selepas diskaun).",
     "Anda pilih sendiri produk yang dibuka kepada affiliate dan kadarnya (" + st.aff_min_pct + "%–" + st.aff_max_pct + "%). Komisen affiliate ditolak daripada bahagian anda.",
     "Affiliate yang keahliannya aktif dapat diskaun ahli (kini 10%) bila membeli produk anda. Semua bahagian dikira atas harga selepas diskaun; diskaun tidak digabung dengan kod lain.",
@@ -115,10 +115,43 @@ async function uploadDocs(type, files) {
 const docListHtml = docs => (docs || []).length ? "<b>Dokumen yang dihantar</b><ul>" + docs.map(d => "<li>" + esc(d.label || DOC_TYPES[d.type]) + " — " + esc(d.name) +
   (d.uploaded_at ? ' <span class="hint">' + DATE.format(new Date(d.uploaded_at)) + "</span>" : "") + "</li>").join("") + "</ul>" : "";
 
+const MIN_PRICE_SEN = 1500; // harga minimum produk seller (07-kemaskini.sql §18)
 function sellerFbHtml(fb) {
   return '<div class="fb-title">📨 Maklum balas daripada admin' + (fb.at ? " <time>" + DATE.format(new Date(fb.at)) + "</time>" : "") + "</div>" +
     ((fb.items || []).length ? '<b class="fb-lbl">Perkara yang perlu dibetulkan:</b><ul>' + fb.items.map(i => "<li>" + esc(i) + "</li>").join("") + "</ul>" : "") +
     (fb.message ? '<b class="fb-lbl">Mesej admin:</b><p>' + esc(fb.message) + "</p>" : (!(fb.items || []).length && fb.note ? '<b class="fb-lbl">Mesej admin:</b><p>' + esc(fb.note) + "</p>" : ""));
+}
+// ---------- Borang pembetulan: medan dipilih ikut perkara yang admin tanda ----------
+const FIX_FIELDS = {
+  full_name: ["Nama penuh (seperti dalam IC)", "input"], phone: ["No. telefon", "input"], address: ["Alamat penuh", "textarea", "No. rumah, jalan, poskod, bandar, negeri"],
+  id_no: ["No. IC / pasport", "input"], ssm_no: ["No. SSM", "input"], about: ["Penerangan kedai", "textarea"],
+  bank_name: ["Bank", "bank"], bank_account_name: ["Nama pemegang akaun", "input"], bank_account_no: ["No. akaun bank", "input"],
+};
+const FIX_RULES = [
+  [/alamat/i, ["address"], null], [/nama \/ no\. ic|no\. ic/i, ["full_name", "id_no"], "ic"], [/salinan ic|kad pengenalan/i, [], "ic"],
+  [/pemegang|no\. akaun|maklumat bank/i, ["bank_name", "bank_account_name", "bank_account_no"], "bank"], [/penyata/i, [], "bank"],
+  [/ssm/i, ["ssm_no"], "ssm"], [/maklumat kedai|penerangan/i, ["about"], null], [/telefon/i, ["phone"], null], [/nama penuh/i, ["full_name"], null],
+];
+function fixFieldHtml(k, sl) {
+  const [label, kind, ph] = FIX_FIELDS[k];
+  const val = { id_no: "", bank_account_no: "" }[k] ?? (sl[k] || "");
+  const hint = k === "id_no" ? "sekarang ····" + (sl.id_last4 || "") + " — taip nombor penuh jika perlu ditukar" : k === "bank_account_no" ? "sekarang ····" + (sl.bank_account_last4 || "") + " — taip nombor penuh jika perlu ditukar" : "";
+  const input = kind === "textarea" ? `<textarea data-fix="${k}" maxlength="300" placeholder="${esc(ph || "")}">${esc(val)}</textarea>`
+    : kind === "bank" ? `<select data-fix="${k}"><option value="">Pilih bank</option>${BANKS.map(b => `<option${b === sl.bank_name ? " selected" : ""}>${b}</option>`).join("")}</select>`
+    : `<input data-fix="${k}" value="${esc(val)}" maxlength="${k === "phone" ? 20 : 120}"${k === "bank_account_no" ? ' inputmode="numeric"' : ""}>`;
+  return `<label class="field"><span>${label}${hint ? ` <span class="hint">${esc(hint)}</span>` : ""}</span>${input}</label>`;
+}
+function buildFixForm(sl, ir) {
+  const txt = (ir.items || []).concat(ir.message || "", (ir.items || []).length ? "" : ir.note || "");
+  const fields = new Set(), docs = [];
+  txt.forEach(t => FIX_RULES.forEach(([re, f, d]) => { if (re.test(t)) { f.forEach(x => fields.add(x)); if (d && !docs.includes(d)) docs.push(d); } }));
+  const rest = Object.keys(FIX_FIELDS).filter(k => !fields.has(k) && !(k === "ssm_no" && sl.seller_type === "Individu"));
+  $("#fixFields").innerHTML = fields.size ? '<b class="fb-lbl">Betulkan maklumat di bawah — ia terus dikemas kini dalam akaun anda:</b>' + [...fields].map(k => fixFieldHtml(k, sl)).join("") : "";
+  $("#fixMoreFields").innerHTML = rest.map(k => fixFieldHtml(k, sl)).join("");
+  $("#fixMore").open = !fields.size && !docs.length;
+  $("#moreDocs").type.value = docs[0] || "other";
+  $("#docHint").textContent = docs.length ? "diperlukan: " + docs.map(d => DOC_TYPES[d]).join(", ") + " · JPG, PNG atau PDF, maksimum 5MB" : "pilihan · JPG, PNG atau PDF, maksimum 5MB";
+  $("#moreDocs").dataset.needDocs = docs.join(",");
 }
 function renderStatus(sl) {
   const M = {
@@ -141,8 +174,7 @@ function renderStatus(sl) {
     if (!ir.responded_at) {
       $("#stTitle").textContent = "Admin minta anda lengkapkan dokumen";
       $("#stText").textContent = "Permohonan " + sl.store_name + " belum boleh diluluskan kerana ada dokumen yang tidak lengkap. Sila semak senarai di bawah dan muat naik dokumen yang betul.";
-      const t = [...(ir.items || []), ir.message || "", ir.note || ""].join(" ").toLowerCase();
-      $("#moreDocs").type.value = /\bic\b|pengenalan|pasport/.test(t) ? "ic" : /penyata|bank|akaun/.test(t) ? "bank" : /ssm/.test(t) ? "ssm" : "other";
+      buildFixForm(sl, ir);
     }
     $("#moreDocs").hidden = !!ir.responded_at;
     $("#infoDone").hidden = !ir.responded_at;
@@ -159,7 +191,7 @@ function renderDash() {
   $("#pageTitle").textContent = "Dashboard seller";
   $("#pageSub").textContent = "Selamat datang, " + sl.full_name + ". Urus produk, jualan dan bayaran kedai anda di sini.";
   $("#dStore").textContent = sl.store_name; $("#dCode").textContent = sl.seller_code;
-  $("#dMeta").textContent = sl.seller_type + " · seller sejak " + DATE.format(new Date(sl.approved_at)) + " · komisen platform sekarang " + D.rate.pct + "%";
+  $("#dMeta").textContent = sl.seller_type + " · seller sejak " + DATE.format(new Date(sl.approved_at)) + " · bahagian anda sekarang " + (100 - D.rate.pct) + "%";
   $("#bankWarn").hidden = sl.bank_verified;
   $("#rcCode").textContent = sl.seller_code || "—";
   $("#sOwn").textContent = rm(s.own_sen || 0); $("#sOwnN").textContent = (s.own_units || 0) + " unit · guna kod " + (sl.seller_code || "anda");
@@ -177,7 +209,7 @@ function renderDash() {
 
 function tierTable(st, r) {
   const tiers = st.tiers || [{ min_sen: 0, pct: st.commission_pct }];
-  return '<table class="tier-table"><thead><tr><th>Jualan bersih bulan lepas</th><th class="num">Komisen platform</th><th class="num">Anda terima</th></tr></thead><tbody>' +
+  return '<table class="tier-table"><thead><tr><th>Jualan bersih bulan lepas</th><th class="num">Bahagian platform</th><th class="num">Anda terima</th></tr></thead><tbody>' +
     (st.intro_pct ? '<tr class="' + (r && r.kind === "intro" ? "on" : "") + '"><td>' + st.intro_days + " hari pertama (pengenalan)</td><td class=\"num\">" + st.intro_pct + '%</td><td class="num">' + (100 - st.intro_pct) + "%</td></tr>" : "") +
     tiers.map((t, i) => '<tr class="' + (r && r.kind === "tier" && r.tier === i ? "on" : "") + '"><td>' + (tiers[i + 1] ? rm(t.min_sen) + " – " + rm(tiers[i + 1].min_sen - 1) : rm(t.min_sen) + " ke atas") +
       '</td><td class="num">' + t.pct + '%</td><td class="num">' + (100 - t.pct) + "%</td></tr>").join("") + "</tbody></table>";
@@ -186,17 +218,18 @@ function renderRate() {
   const r = D.rate, st = D.settings;
   let head, sub, pct = 0, bar = "";
   if (r.kind === "intro") {
-    head = "Kadar pengenalan " + r.pct + "% sehingga " + DATE.format(new Date(r.intro_until));
+    head = "Bahagian anda " + (100 - r.pct) + "% (kadar pengenalan) sehingga " + DATE.format(new Date(r.intro_until));
     sub = "Selepas itu kadar anda ikut jualan bersih bulan sebelumnya. Jualan bulan ini setakat ini: " + rm(r.this_month_sen) + ".";
   } else {
-    head = "Kadar bulan ini: " + r.pct + "% (jualan bulan lepas " + rm(r.last_month_sen) + ")";
+    head = "Bahagian anda bulan ini: " + (100 - r.pct) + "% (jualan bulan lepas " + rm(r.last_month_sen) + ")";
     if (r.next_tier) {
       pct = Math.min(100, r.this_month_sen / r.next_tier.min_sen * 100);
-      sub = "Jualan bulan ini " + rm(r.this_month_sen) + ". Lagi " + rm(r.next_tier.min_sen - r.this_month_sen) + " untuk kadar " + r.next_tier.pct + "% bulan depan.";
+      sub = "Jualan bulan ini " + rm(r.this_month_sen) + ". Lagi " + rm(r.next_tier.min_sen - r.this_month_sen) + " untuk bahagian " + (100 - r.next_tier.pct) + "% bulan depan.";
       bar = '<div class="progress-track"><i style="width:' + pct + '%"></i></div>';
-    } else sub = "Anda di tingkat tertinggi. Kekalkan jualan bulan ini (" + rm(r.this_month_sen) + ") untuk kadar " + r.next_month_pct + "% bulan depan.";
+    } else sub = "Anda di tingkat tertinggi. Kekalkan jualan bulan ini (" + rm(r.this_month_sen) + ") untuk bahagian " + (100 - r.next_month_pct) + "% bulan depan.";
   }
-  $("#rateCard").innerHTML = '<div><span class="eyebrow-dark">KOMISEN PLATFORM ANDA</span><h2>' + esc(head) + '</h2><p class="muted" style="margin:0">' + esc(sub) + "</p>" + bar + "</div>" + tierTable(st, r);
+  $("#rateCard").innerHTML = '<div><span class="eyebrow-dark">BAHAGIAN HASIL ANDA</span><h2>' + esc(head) + '</h2><p class="muted" style="margin:0">' + esc(sub) + "</p>" + bar +
+    '<p class="share-why">💡 Bahagian platform menampung pemasaran & promosi kedai anda, penyelenggaraan sistem, pembayaran selamat (caj gateway ditanggung kami), penghantaran automatik dan sokongan pelanggan.</p></div>' + tierTable(st, r);
 }
 
 function renderProducts() {
@@ -321,11 +354,16 @@ $("#renameForm").addEventListener("submit", async e => {
   finally { btn.disabled = false; btn.textContent = "Hantar permohonan"; }
 });
 
-$("#tabs").addEventListener("click", e => {
-  const b = e.target.closest("[data-tab]"); if (!b) return;
-  tab = b.dataset.tab; $$("#tabs button").forEach(x => x.classList.toggle("active", x === b));
-  $$("[data-tabp]").forEach(p => (p.hidden = p.dataset.tabp !== tab));
-});
+// Menu dashboard seller — panel disembunyikan dengan kelas "tab-off" supaya logik "hidden" lain tidak terganggu
+function showTab(t, scroll) {
+  if (!$(`#tabs [data-tab="${t}"]`)) t = "products";
+  tab = t; $$("#tabs [data-tab]").forEach(x => x.classList.toggle("active", x.dataset.tab === t));
+  $$("[data-tabp]").forEach(p => p.classList.toggle("tab-off", p.dataset.tabp !== t));
+  try { sessionStorage.setItem("iq_seller_tab", t); } catch {}
+  if (scroll) { const n = $("#tabs"); const y = n.getBoundingClientRect().top + scrollY - 70; if (scrollY > y) scrollTo({ top: y, behavior: "smooth" }); }
+}
+$("#tabs").addEventListener("click", e => { const b = e.target.closest("[data-tab]"); if (b) showTab(b.dataset.tab, true); });
+try { showTab(sessionStorage.getItem("iq_seller_tab") || "products"); } catch { showTab("products"); }
 
 // ---------- Editor produk ----------
 const pf = $("#prodForm");
@@ -395,6 +433,8 @@ pf.addEventListener("submit", async e => {
       levels: BD.readLevels(pf), subject: pf.subject.value || null };
     mediaEd.validate();
     if (args.category === "Pendidikan" && !args.levels.length) throw new Error("Pilih sekurang-kurangnya satu Tahap untuk produk Pendidikan.");
+    if (!(args.price_sen >= MIN_PRICE_SEN)) throw new Error("Harga minimum produk seller ialah " + rm(MIN_PRICE_SEN) + ". Produk dengan harga lebih rendah ditolak secara automatik.");
+    if (args.sale_price_sen != null && args.sale_price_sen < MIN_PRICE_SEN) throw new Error("Harga promosi juga mesti sekurang-kurangnya " + rm(MIN_PRICE_SEN) + ".");
     if (args.sale_price_sen != null && args.sale_price_sen >= args.price_sen) throw new Error("Harga promosi mesti lebih rendah daripada harga asal.");
     if (args.sale_price_sen != null && args.sale_ends_at && new Date(args.sale_ends_at) <= new Date()) throw new Error("Tarikh tamat promosi sudah lepas.");
     const file = pf.file.files[0], img = pf.image.files[0];
@@ -506,11 +546,16 @@ $("#moreDocs").addEventListener("submit", async e => {
   e.preventDefault(); const f = e.target, b = f.querySelector("[type=submit]");
   b.disabled = true; b.textContent = "Memuat naik…";
   try {
-    const docs = await uploadDocs(f.type.value, [...f.docs.files]);
-    const r = await rpc("seller_add_documents", { documents: docs, note: f.note.value.trim() });
+    const info = {};
+    $$("[data-fix]", f).forEach(el => { const v = el.value.trim(), k = el.dataset.fix, cur = (D.seller || {})[k] || "";
+      if (v && v !== cur) info[k] = v; });
+    const need = (f.dataset.needDocs || "").split(",").filter(Boolean);
+    if (need.length && !f.docs.files.length && !Object.keys(info).length) throw new Error("Sila muat naik dokumen yang diminta (" + need.map(d => DOC_TYPES[d]).join(", ") + ").");
+    const docs = f.docs.files.length ? await uploadDocs(f.type.value, [...f.docs.files]) : [];
+    const r = await rpc("seller_resubmit", { p_info: info, p_documents: docs, p_note: f.note.value.trim() || null });
     f.reset(); toast(r.message, "good"); load();
   } catch (err) { toast(err.message, "bad"); }
-  b.disabled = false; b.textContent = "Hantar dokumen";
+  b.disabled = false; b.textContent = "Hantar pembetulan";
 });
 
 async function guestSubmit(f, b) {
@@ -569,6 +614,7 @@ $("#applyForm").addEventListener("submit", async e => {
     await rpc("seller_apply", { store_name: f.store_name.value.trim(), seller_type: f.seller_type.value, about: f.about.value.trim(), full_name: f.full_name.value.trim(), id_no: f.id_no.value.trim(),
       ssm_no: f.ssm_no.value.trim(), phone: f.phone.value.trim(), address: f.address.value.trim(), bank_name: f.bank_name.value, bank_account_name: f.bank_account_name.value.trim(),
       bank_account_no: f.bank_account_no.value, documents: docs, declarations: $$("[name=decl]", f).map(c => c.checked), signature: f.signature.value });
+    api("welcome-email", { kind: "seller_applied" }).catch(() => {});
     toast("Permohonan dihantar. Kami akan maklumkan selepas disemak.", "good"); scrollTo({ top: 0, behavior: "smooth" }); load();
   } catch (err) { toast(err.message, "bad"); }
   b.disabled = false; b.textContent = "Terima perjanjian & hantar permohonan";

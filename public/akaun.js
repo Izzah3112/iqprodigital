@@ -27,7 +27,7 @@ $("#loginForm").addEventListener("submit", async e => {
   e.preventDefault(); const f = e.target; busy(f, true, "Sedang log masuk…");
   const { error } = await sb.auth.signInWithPassword({ email: f.email.value.trim(), password: f.password.value });
   busy(f, false, "Log masuk");
-  if (error) { if (/Email not confirmed/i.test(error.message)) { showVerify(f.email.value.trim()); toast("Sila sahkan e-mel anda dahulu (semak peti masuk).", "bad"); } else toast("E-mel atau kata laluan salah.", "bad"); }
+  if (error) { if (/Email not confirmed/i.test(error.message)) { showVerify(f.email.value.trim()); toast("Sila sahkan e-mel anda dahulu (semak peti masuk).", "bad"); } else toast(/^Demo:/.test(error.message) ? error.message : "E-mel atau kata laluan salah.", "bad"); }
 });
 
 $("#registerForm").addEventListener("submit", async e => {

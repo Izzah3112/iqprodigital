@@ -118,7 +118,7 @@
         '<div class="pd-desc">' + desc + "</div>" +
         '<div class="pd-get"><span>' + g[0] + "</span><div><b>Apa yang anda dapat: " + g[1] + "</b><p>" + g[2] + "</p></div></div>" +
         (p.kind === "bundle" ? '<div class="pd-bundle"></div>' : "") +
-        '<div class="pd-actions"><button type="button" class="button primary" data-pd-add' + (o.inCart ? " disabled" : "") + ">" + (o.inCart ? "✓ Dalam troli" : "+ Tambah ke troli") + "</button>" +
+        '<div class="pd-actions"><button type="button" class="button primary" data-pd-add' + (o.inCart ? " disabled" : "") + ">" + (o.inCart ? "✓ Dalam troli" : '🛒 <span data-noi18n>Add to cart</span>') + "</button>" +
           (o.onCart ? '<button type="button" class="button secondary" data-pd-cart' + (o.inCart ? "" : " hidden") + ">Lihat troli →</button>" : "") + "</div>" +
       "</div>" +
       '<section class="pd-reviews"><h3>Ulasan pembeli</h3><p class="muted" style="margin:0">Memuatkan…</p></section>';

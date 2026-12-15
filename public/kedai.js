@@ -60,7 +60,7 @@
     return '<div class="st-art ' + cls + (img ? " has-photo" : "") + '" data-detail="' + esc(p.id) + '" role="button" tabindex="0" aria-label="Lihat butiran ' + esc(BD.pT(p)) + '" style="--c:' + esc(p.color || color) + '">' +
       (img ? BD.photoHtml(img, p.title) : '<span class="st-art-glow"></span><span class="st-art-icon">' + iconSvg(p.icon) + "</span>") + "</div>";
   };
-  const addBtn = (p, inCart) => '<button class="st-add" data-add="' + esc(p.id) + '"' + (inCart ? " data-in" : "") + ">" + (inCart ? "✓ Dalam troli" : "+ Tambah") + "</button>";
+  const addBtn = (p, inCart) => '<button class="st-add" data-add="' + esc(p.id) + '"' + (inCart ? " data-in" : "") + ">" + (inCart ? "✓ Dalam troli" : '🛒 <span data-noi18n>Add to cart</span>') + "</button>";
   const priceHtml = p => '<span class="st-price">' + rm(priceOf(p)) + (onSale(p) ? " <s>" + rm(p.price_sen) + "</s>" : "") + "</span>";
 
   function renderBest() {

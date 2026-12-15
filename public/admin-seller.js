@@ -70,7 +70,8 @@
     if (act === "suspend") { $("#selSuspendTitle").textContent = "Gantung " + s.store_name; $("#selSuspendForm").reason.value = ""; $("#selSuspendForm").dataset.id = s.id; $("#selSuspendDialog").showModal(); return; }
     if (act === "reject" && !confirmBox("Tolak permohonan " + s.store_name + "?")) return;
     b.disabled = true;
-    try { const r = await arpc("admin_seller_action", { p_id: s.id, p_action: act, p_reason: null }); toast(r.message, "good"); loaders.sellers(); }
+    try { const r = await arpc("admin_seller_action", { p_id: s.id, p_action: act, p_reason: null }); toast(r.message, "good"); loaders.sellers();
+      if (act === "approve") BD.api("welcome-email", { kind: "seller_approved", seller_id: s.id }).catch(() => {}); }
     catch (err) { fail(err); b.disabled = false; }
   });
   $("#selSuspendForm").addEventListener("submit", async e => {
@@ -112,6 +113,7 @@
     sdSeller = s;
     if (s._emailOk === undefined && s.user_id) { s._emailOk = null; arpc("admin_user_email_confirmed", { p_user: s.user_id }).then(v => { s._emailOk = v; if (sdSeller && sdSeller.id === s.id && $("#selDetail").open) openSeller(s.id); }).catch(() => {}); }
     const ck = window.sellerDocCheck(s, s._emailOk ?? null);
+    const bankDoc = [...(s.documents || [])].reverse().find(d => d.type === "bank");
     const ckHtml = s.status === "pending" || s.status === "rejected" || !ck.complete && s.status === "active" ? `<section class="doc-check ${ck.complete ? "ok" : "bad"}"><div class="dc-head"><b>${ck.complete ? "✅ Dokumen lengkap — sedia untuk disemak" : ck.missing.length ? "❌ Dokumen tidak lengkap — " + ck.missing.length + " perkara belum dipenuhi" : "⏳ Menunggu seller melengkapkan dokumen yang diminta"}</b></div>
       <ul>${ck.items.map(i => `<li class="${i.ok === true ? "ok" : i.ok === false ? (i.req ? "bad" : "warn") : "na"}"><span>${i.ok === true ? "✓" : i.ok === false ? (i.req ? "✕" : "!") : "…"}</span>${esc(i.label)}${i.note ? ` <small>${esc(i.note)}</small>` : ""}</li>`).join("")}</ul>
       ${ck.complete || s.status !== "pending" ? "" : '<p class="hint" style="margin:8px 0 0">Butang <b>Sahkan bank</b> / <b>Luluskan seller</b> dikunci sehingga semua dokumen wajib lengkap dan seller membalas permintaan admin.</p>'}</section>` : "";
@@ -142,7 +144,7 @@
     const histBox = hist.length ? `<section><h3>Sejarah nama kedai</h3><ul class="rn-hist">${hist.map(h => `<li>${DATE.format(new Date(h.at))}: <s>${esc(h.from)}</s> → <b>${esc(h.to)}</b>${h.reason ? ` <span class="hint">(${esc(h.reason)})</span>` : ""}</li>`).join("")}</ul></section>` : "";
     $("#sdBody").innerHTML = `
       ${rnBox}
-      ${ckHtml}${fbHtml}
+      ${ckHtml}${bankDoc && !s.bank_verified && window.IQBankScan ? `<div id="bscanBox">${IQBankScan.html(null)}</div>` : ""}${fbHtml}
       ${ir && !fbList.length ? `<div class="warn-box"><b>Permintaan maklumat (${DATETIME.format(new Date(ir.at))}):</b> ${esc(ir.note)}${ir.responded_at ? `<br><b>Seller membalas ${DATETIME.format(new Date(ir.responded_at))}</b>${ir.reply ? ": " + esc(ir.reply) : ""}` : "<br><i>Belum dibalas oleh seller.</i>"}</div>` : ""}
       <div class="sd-grid">
         <section><h3>Kedai</h3><div class="detail-grid sd2">${sdRow("Nama kedai", esc(s.store_name))}${sdRow("Status", `<span class="pill ${s.status}">${SSTATUS[s.status]}</span>`)}${sdRow("Tentang", esc(s.about || "—"), 1)}${sdRow("Didaftar", DATETIME.format(new Date(s.created_at)))}${sdRow("Diluluskan", s.approved_at ? DATETIME.format(new Date(s.approved_at)) : "—")}</div></section>
@@ -155,7 +157,7 @@
         <div class="sd-viewer" id="sdViewer" hidden></div></section>
       ${s.status === "active" ? `<section><h3>Kedai & komisen</h3><div class="detail-grid">${sdRow("Halaman kedai", s.store_slug ? `<a href="kedai.html?s=${encodeURIComponent(s.store_slug)}">kedai.html?s=${esc(s.store_slug)}</a>` : "—")}${sdRow("Lencana", s.featured ? "⭐ Seller Pilihan" : "Tiada")}${sdRow("Komisen sekarang", s.rate ? s.rate.pct + "%" + (s.rate.kind === "intro" ? " · pengenalan hingga " + DATE.format(new Date(s.rate.intro_until)) : " · jualan bulan lepas " + rm(s.rate.last_month_sen)) : "—")}</div>
         <p class="hint" style="margin:8px 0 0">Cadangan lencana Seller Pilihan: ≥ 20 unit terjual, tiada aduan cetak rompak, kadar refund bawah 5%, produk lengkap & kemas.</p></section>` : ""}
-      ${s.status !== "pending" ? `<section><h3>Prestasi</h3><div class="detail-grid">${sdRow("Produk live", s.products_live)}${sdRow("Menunggu semakan", s.products_review)}${sdRow("Unit terjual", s.units)}${sdRow("Jualan", rm(s.gross_sen))}${sdRow("Komisen platform", rm(s.platform_sen))}${sdRow("Hak dibayar", rm(s.paid_sen))}</div></section>` : ""}
+      ${s.status !== "pending" ? `<section><h3>Prestasi</h3><div class="detail-grid">${sdRow("Produk live", s.products_live)}${sdRow("Menunggu semakan", s.products_review)}${sdRow("Unit terjual", s.units)}${sdRow("Jualan", rm(s.gross_sen))}${sdRow("Bahagian platform", rm(s.platform_sen))}${sdRow("Hak dibayar", rm(s.paid_sen))}</div></section>` : ""}
       ${histBox}
       ${custBox}
       <p class="hint" style="margin:0">Semak: nama & no. IC pada dokumen sama dengan borang · nama akaun bank sama dengan pemilik / perniagaan · SSM aktif (jika berdaftar) · tandatangan sama dengan nama penuh.</p>`;
@@ -167,8 +169,20 @@
       : s.status === "suspended" ? btn("reactivate", "Aktifkan semula") + '<button class="button primary" type="button" data-close-sd>Tutup</button>'
       : '<button class="button primary" type="button" data-close-sd>Tutup</button>');
     $("#sdReqBox").hidden = true; $("#sdActions").hidden = false;
-    if (!ck.complete && s.status === "pending") $("#sdActions").querySelectorAll('[data-sd="approve"],[data-sd="verify_bank"]').forEach(b => { b.disabled = true; b.title = "Dokumen belum lengkap"; });
+    if (!ck.complete && s.status === "pending") $("#sdActions").querySelectorAll('[data-sd="approve"],[data-sd="verify_bank"]').forEach(b => { b.dataset.locked = "1"; b.classList.add("is-locked"); b.title = "Dokumen belum lengkap"; b.textContent = "🔒 " + b.textContent; });
     if (!$("#selDetail").open) $("#selDetail").showModal();
+    if (bankDoc && !s.bank_verified && window.IQBankScan) runSellerScan(s, bankDoc);
+  }
+  async function runSellerScan(s, d) {
+    const key = "s:" + s.id + ":" + d.path + ":" + (s.bank_account_no || "");
+    const r = await IQBankScan.run(key, async () => {
+      const { data, error } = await sb.storage.from("seller-docs").createSignedUrl(d.path, 300);
+      if (error) throw error;
+      return { url: data.signedUrl, isPdf: /\.pdf$/i.test(d.name || d.path) || /^data:application\/pdf/.test(data.signedUrl) };
+    }, s.bank_account_no, s.bank_account_name);
+    const box = $("#bscanBox"); if (!box || sdSeller?.id !== s.id) return;
+    box.innerHTML = IQBankScan.html(r, s.bank_account_no);
+    const rb = box.querySelector("[data-bscan-retry]"); if (rb) rb.onclick = () => { box.innerHTML = IQBankScan.html(null); runSellerScan(s, d); };
   }
   $("#sdBody").addEventListener("click", async e => {
     if (e.target.closest("[data-sd-orders]")) { const id = sdSeller.id; $("#selDetail").close(); fillSellerSelects(); $("#orderSeller").value = id; show("orders"); return; }
@@ -200,13 +214,21 @@
     if (e.target.closest("[data-close-sd]")) return $("#selDetail").close();
     const b = e.target.closest("[data-sd]"); if (!b) return;
     const act = b.dataset.sd, s = sdSeller;
+    if (b.dataset.locked) {
+      const ck = window.sellerDocCheck(s, s._emailOk ?? null);
+      return BD.confirmBox("Dokumen belum lengkap", ck.missing.length
+        ? "<p style='margin:0 0 6px'>Butang ini dikunci kerana perkara berikut belum lengkap:</p><ul style='margin:0;padding-left:20px'>" + ck.missing.map(i => "<li>" + esc(i.label) + "</li>").join("") + "</ul><p style='margin:8px 0 0'>Tekan <b>Tolak / minta lengkapkan</b> untuk beritahu seller apa yang perlu dibetulkan.</p>"
+        : "<p style='margin:0'>Menunggu seller membalas permintaan dokumen anda. Butang akan dibuka selepas seller menghantar dokumen.</p>", "Minta seller lengkapkan", false).then(ok => ok && openSellerFeedback(s, "request"));
+    }
     if (act === "feedback") return openSellerFeedback(s, "request");
     if (act === "request_info") { $("#sdReqBox").hidden = false; $("#sdActions").hidden = true; $("#sdReqNote").value = ""; $("#sdReqNote").focus(); return; }
     if (act === "suspend") { $("#selDetail").close(); $("#selSuspendTitle").textContent = "Gantung " + s.store_name; $("#selSuspendForm").reason.value = ""; $("#selSuspendForm").dataset.id = s.id; $("#selSuspendDialog").showModal(); return; }
     if (act === "reject" && !confirmBox("Tolak permohonan " + s.store_name + "?")) return;
     if (act === "approve" && !s.bank_verified && !confirmBox("Akaun bank belum disahkan. Luluskan juga? (Payout hanya dibuat selepas bank disahkan.)")) return;
     b.disabled = true;
-    try { const r = await arpc("admin_seller_action", { p_id: s.id, p_action: act, p_reason: null }); toast(r.message, "good"); await loaders.sellers();
+    try { const r = await arpc("admin_seller_action", { p_id: s.id, p_action: act, p_reason: null }); toast(r.message, "good");
+      if (act === "approve") BD.api("welcome-email", { kind: "seller_approved", seller_id: s.id }).then(m => m.sent && toast("E-mel tahniah dihantar kepada seller.", "good")).catch(() => {});
+      await loaders.sellers();
       if (["verify_bank", "feature", "unfeature"].includes(act)) openSeller(s.id); else $("#selDetail").close(); }
     catch (err) { fail(err); b.disabled = false; }
   });
@@ -331,7 +353,7 @@
       `<div class="rev-media"><div class="rev-img" style="--c:${esc(p.color || "#9b7bff")}">${rImg ? BD.photoHtml(rImg, p.title) : iconSvg(p.icon)}</div>
         <div><p style="margin:0 0 10px">${esc(p.description)}</p><div class="rev-links">
           ${!rImg ? '<span class="hint">Tiada gambar — ikon & warna akan dipaparkan.</span>' : ""}</div></div></div>
-      <div class="detail-grid">${[["Seller", p.seller_name], ["Jenis", KIND[p.kind]], ["Kategori", p.category], ["Harga", rm(p.price_sen)], ["Komisen platform " + cpct + "% (kadar seller sekarang)", rm(plat)], ["Affiliate", p.aff_open ? p.aff_rate_pct + "%" : "Tutup"],
+      <div class="detail-grid">${[["Seller", p.seller_name], ["Jenis", KIND[p.kind]], ["Kategori", p.category], ["Harga", rm(p.price_sen)], ["Bahagian platform " + cpct + "% (kadar seller sekarang)", rm(plat)], ["Affiliate", p.aff_open ? p.aff_rate_pct + "%" : "Tutup"],
         [p.kind === "license" ? "Pautan" : "Fail", p.kind === "license" ? p.app_url : p.file_name], ["Terma lesen", p.licence_note || "—"], ["Dihantar", DATE.format(new Date(p.created_at))]]
         .map(([k, v]) => `<div><span>${k}</span><b>${esc(v || "—")}</b></div>`).join("")}</div>
       <p class="hint" style="margin:0">Semak: fail / pautan boleh dibuka, isi sepadan dengan penerangan, tiada bahan cetak rompak, harga munasabah, sesuai untuk umur sasaran.</p>`;

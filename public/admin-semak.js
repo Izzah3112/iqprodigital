@@ -79,11 +79,11 @@ window.IQScreen = (() => {
     const P = rm(p.price_sen || 0), lvTxt = lv.map(l => LVN[l] || l).join(", ");
     const summary = EN
       ? "A " + kind + " in the " + (p.category || "—") + " category" + (p.subject ? " (" + p.subject + ")" : "") + (lv.length ? " for " + lvTxt : "") + ", priced at " + P +
-        (p.sale_price_sen ? " (promo " + rm(p.sale_price_sen) + ")" : "") + ". Platform commission " + pct + "% = " + rm(plat) + ", the seller receives " + rm((p.price_sen || 0) - plat) + " per regular sale. " +
+        (p.sale_price_sen ? " (promo " + rm(p.sale_price_sen) + ")" : "") + ". Platform share " + pct + "% = " + rm(plat) + ", the seller receives " + rm((p.price_sen || 0) - plat) + " per regular sale. " +
         (p.kind === "download" ? (p.file_name ? "File: " + p.file_name + ". " : "No file. ") : p.app_url ? "Link: " + p.app_url + ". " : "") +
         "Description has " + dw + " words" + (p.title_en || p.description_en ? ", English version included" : "") + ". " + (media.length ? "Preview: " + media.join(", ") + "." : "No preview.")
       : "Produk " + kind + " dalam kategori " + (p.category || "—") + (p.subject ? " (" + p.subject + ")" : "") + (lv.length ? " untuk " + lvTxt : "") + ", dijual pada " + P +
-        (p.sale_price_sen ? " (promosi " + rm(p.sale_price_sen) + ")" : "") + ". Komisen platform " + pct + "% = " + rm(plat) + ", seller terima " + rm((p.price_sen || 0) - plat) + " setiap jualan biasa. " +
+        (p.sale_price_sen ? " (promosi " + rm(p.sale_price_sen) + ")" : "") + ". Bahagian platform " + pct + "% = " + rm(plat) + ", seller terima " + rm((p.price_sen || 0) - plat) + " setiap jualan biasa. " +
         (p.kind === "download" ? (p.file_name ? "Fail: " + p.file_name + ". " : "Tiada fail. ") : p.app_url ? "Pautan: " + p.app_url + ". " : "") +
         "Penerangan " + dw + " patah perkataan" + (p.title_en || p.description_en ? ", ada versi English" : "") + ". " + (media.length ? "Pratonton: " + media.join(", ") + "." : "Tiada pratonton.");
     return { verdict, flags, tips, summary, kids };

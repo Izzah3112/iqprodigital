@@ -47,14 +47,17 @@
       ${ck.complete ? "" : '<p class="hint" style="margin:8px 0 0">Butang <b>Sahkan bank</b> / <b>Luluskan</b> dikunci sehingga semua dokumen wajib lengkap.</p>'}</section>`;
     const FBK = { request: "📝 Minta lengkapkan dokumen", reject: "✕ Permohonan ditolak", resubmit: "📤 Affiliate hantar semula" };
     const fbHtml = (a.feedback || []).length ? `<section class="fb-thread"><h3>Maklum balas & sejarah dokumen</h3>${a.feedback.slice().reverse().map(f => `<div class="fb-msg ${f.by}"><div class="fb-top"><b>${FBK[f.kind] || f.kind}</b><time>${D(f.at)}</time></div>${(f.items || []).length ? `<ul>${f.items.map(i => `<li>${esc(i)}</li>`).join("")}</ul>` : ""}${f.message ? `<p>${esc(f.message)}</p>` : ""}</div>`).join("")}</section>` : "";
-    $("#adBody").innerHTML = ckHtml + fbHtml + `
+    const scanOn = a.bank_doc_path && !a.bank_verified && window.IQBankScan;
+    $("#adBody").innerHTML = ckHtml + (scanOn ? `<div id="bscanBoxA">${IQBankScan.html(null)}</div>` : "") + fbHtml + `
       ${a.suspended_reason ? `<div class="warn-box"><b>Digantung:</b> ${esc(a.suspended_reason)}</div>` : ""}
       ${flags.length ? `<div class="warn-box">⚠ ${flags.map(esc).join(" · ")}</div>` : ""}
       <div class="sd-grid">
         <section><h3>Profil</h3><div class="detail-grid sd2">${row("Nama penuh", esc(a.full_name))}${row("Status", `<span class="pill ${a.status}">${ASTAT[a.status]}</span>`)}
           ${row("E-mel", esc(a.email))}${row("Telefon", esc(a.phone || "—"))}${row("Saluran promosi", esc(a.promo_channel || "—"), 1)}
           ${row("Kod referral", a.code ? `<code>${esc(a.code)}</code>` : "dijana bila lulus")}${row("Klik pautan", s.clicks.toLocaleString("ms-MY"))}
-          ${row("Mohon pada", D(a.created_at))}${row("Diluluskan", D(a.approved_at))}</div></section>
+          ${row("Mohon pada", D(a.created_at))}${row("Diluluskan", D(a.approved_at))}
+          ${(iv => row("Dijemput oleh", (iv.inviter_id ? `<b>${esc(iv.inviter_name || "")}</b> <code>${esc(iv.inviter_code || "")}</code>${iv.invited_at ? ` <small class="muted">· ${D(iv.invited_at)}</small>` : ""}` : '<span class="muted">— (daftar sendiri)</span>') + ` <button class="btn-sm" type="button" data-set-inviter>Ubah</button>`, 1)
+            + row("Affiliate jemputan", iv.invited_count ? iv.invited_count + " orang" : "—"))((window.__affInvites && window.__affInvites.get(a.id)) || {})}</div></section>
         <section><h3>Keahlian (RM79.90 / tahun)</h3><div class="detail-grid sd2">${row("Status", `<span class="pill ${mState[0]}">${mState[1]}</span>`)}${row("Tamat", D(m.expires_at))}
           ${row("Bayaran terakhir", D(m.paid_at))}${row("Akses produk", m.active ? m.access_count + " produk (sedia ada " + D(m.access_cutoff) + ")" : "—")}
           ${row("Sejarah yuran", m.payments.length ? m.payments.map(p => `${D(p.paid_at)} · ${rm(p.total_sen)} <small class="muted">${esc(p.order_no)}</small>`).join("<br>") : "Belum pernah bayar", 1)}</div></section>
@@ -79,16 +82,39 @@
       <p class="hint" style="margin:0">Semak: saluran promosi munasabah · nama akaun bank sama dengan nama affiliate · tiada corak pembelian sendiri atau refund berulang.</p>`;
     const btn = (act, label, cls = "") => `<button class="btn-sm ${cls}" type="button" data-ad="${act}">${label}</button>`;
     const close = '<button class="button primary" type="button" data-ad-close>Tutup</button>';
-    const lockBtn = (act, label, cls = "") => ck.complete ? btn(act, label, cls) : `<button class="btn-sm ${cls}" type="button" disabled title="Dokumen belum lengkap">🔒 ${label}</button>`;
+    const lockBtn = (act, label, cls = "") => ck.complete ? btn(act, label, cls) : `<button class="btn-sm ${cls} is-locked" type="button" data-ad="${act}" data-locked="1" title="Dokumen belum lengkap">🔒 ${label}</button>`;
     $("#adActions").innerHTML = a.status === "pending"
-      ? btn("reject", "Tolak / minta lengkapkan", "danger") + (a.bank_verified ? "" : lockBtn("verify_bank", "Sahkan bank")) + (ck.complete ? '<button class="button primary" type="button" data-ad="approve">Luluskan affiliate</button>' : '<button class="button primary" type="button" disabled title="Dokumen belum lengkap">🔒 Luluskan affiliate</button>')
+      ? btn("reject", "Tolak / minta lengkapkan", "danger") + (a.bank_verified ? "" : lockBtn("verify_bank", "Sahkan bank")) + (ck.complete ? '<button class="button primary" type="button" data-ad="approve">Luluskan affiliate</button>' : '<button class="button primary is-locked" type="button" data-ad="approve" data-locked="1" title="Dokumen belum lengkap">🔒 Luluskan affiliate</button>')
       : a.status === "active" ? (a.bank_verified ? "" : btn("bank_reject", "📝 Maklum balas dokumen") + lockBtn("verify_bank", "✓ Sahkan bank")) + btn("suspend", "Gantung", "danger") + close
       : a.status === "suspended" ? btn("reactivate", "Aktifkan semula") + close : close;
+    if (scanOn) runAffScan(a);
+  }
+  async function runAffScan(a) {
+    const path = a.bank_doc_path, key = "a:" + a.id + ":" + path + ":" + (a.bank_account_no || "");
+    const r = await IQBankScan.run(key, async () => {
+      const { data, error } = await sb.storage.from("seller-docs").createSignedUrl(path, 300);
+      if (error) throw error;
+      return { url: data.signedUrl, isPdf: /\.pdf$/i.test(path) || /^data:application\/pdf/.test(data.signedUrl) };
+    }, a.bank_account_no, a.bank_account_name);
+    const box = $("#bscanBoxA"); if (!box || cur?.affiliate?.id !== a.id) return;
+    box.innerHTML = IQBankScan.html(r, a.bank_account_no);
+    const rb = box.querySelector("[data-bscan-retry]"); if (rb) rb.onclick = () => { box.innerHTML = IQBankScan.html(null); runAffScan(a); };
   }
 
   let bankRejNote = "";
   document.addEventListener("input", e => { if (e.target.id === "bankRejNote") bankRejNote = e.target.value; });
   $("#adBody").addEventListener("click", async e => {
+    if (e.target.closest("[data-set-inviter]")) {
+      const a = cur?.affiliate; if (!a) return;
+      const iv = (window.__affInvites && window.__affInvites.get(a.id)) || {};
+      let code = iv.inviter_code || "";
+      const pr = BD.confirmBox("Penjemput untuk " + a.full_name, `<label class="field"><span>Kod affiliate penjemput <span class="hint">kosongkan untuk buang rekod</span></span><input id="setInvCode" value="${esc(code)}" maxlength="20" style="text-transform:uppercase" placeholder="cth: IQ5566"></label>`, "Simpan", false);
+      const inp = $("#setInvCode"); if (inp) { inp.addEventListener("input", () => (code = inp.value)); inp.focus(); }
+      if (!(await pr)) return;
+      try { const r = await arpc("admin_affiliate_set_inviter", { p_id: a.id, p_code: code.trim() }); toast(r.message, "good"); await loaders.affiliates?.(); window.openAffDetail(a.id); }
+      catch (err) { fail(err); }
+      return;
+    }
     if (!e.target.closest("[data-bank-doc]") || !cur?.affiliate?.bank_doc_path) return;
     let v = $("#adBankView");
     if (!v) { v = document.createElement("div"); v.id = "adBankView"; v.className = "sd-viewer"; e.target.closest("section").appendChild(v); }
@@ -157,6 +183,13 @@
     const b = e.target.closest("[data-ad]"); if (!b) return;
     const a = cur.affiliate, act = b.dataset.ad;
     if (act === "suspend") { $("#affDetail").close(); $("#suspendTitle").textContent = "Gantung " + a.code; $("#suspendForm").reason.value = ""; $("#suspendForm").dataset.id = a.id; $("#suspendDialog").showModal(); return; }
+    if (b.dataset.locked) {
+      const ck = window.affDocCheck(a, { emailOk: cur.emailOk ?? null, paid: !!a.membership_expires_at });
+      if (await BD.confirmBox("Dokumen belum lengkap", ck.missing.length
+        ? "<p style='margin:0 0 6px'>Butang ini dikunci kerana perkara berikut belum lengkap:</p><ul style='margin:0;padding-left:20px'>" + ck.missing.map(i => "<li>" + esc(i.label) + "</li>").join("") + "</ul>"
+        : "<p style='margin:0'>Menunggu affiliate menghantar semula penyata / maklumat bank yang diminta.</p>", "Minta affiliate lengkapkan", false)) openFeedback(a, "request");
+      return;
+    }
     if (act === "bank_reject" || act === "reject") { openFeedback(a, "request"); return; }
     if (act === "verify_bank") {
       if (!a.bank_doc_path && !(await BD.confirmBox("Sahkan tanpa penyata?", "<p style='margin:0'>Affiliate ini belum memuat naik penyata bank. Sahkan hanya jika anda sudah semak akaun ini dengan cara lain.</p>", "Sahkan juga", false))) return;

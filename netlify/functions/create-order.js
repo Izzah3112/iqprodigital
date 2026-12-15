@@ -1,4 +1,4 @@
-// POST /.netlify/functions/create-order — cipta pesanan (pending) + bil ToyyibPay, pulangkan pautan bayaran
+// POST /.netlify/functions/create-order — cipta pesanan (pending) + bil payment gateway (CHIP / senangPay / ToyyibPay), pulangkan pautan bayaran
 const { handler, json, fail, parseBody, getUser, buildQuote, db, orderNo, createBill, markPaid } = require("../lib/core");
 
 exports.handler = handler(async event => {
@@ -34,6 +34,6 @@ exports.handler = handler(async event => {
   }
   const first = qt.items[0].title, more = qt.items.length > 1 ? " +" + (qt.items.length - 1) + " lagi" : "";
   const bill = await createBill(order, { name: "IQ Pro Digital " + order.order_no.slice(-5), description: first + more });
-  await db.update("orders", "id=eq." + order.id, { bill_code: bill.billCode });
+  await db.update("orders", "id=eq." + order.id, { bill_code: bill.billCode, gateway: bill.gateway });
   return json({ redirect: bill.url, order: order.id });
 });

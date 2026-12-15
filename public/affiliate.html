@@ -65,6 +65,7 @@
       <label class="field"><span>No. telefon</span><input name="phone" required inputmode="tel" autocomplete="tel"></label>
     </div>
     <label class="field"><span>Di mana anda akan promosikan produk?</span><input name="promo_channel" required placeholder="cth: Facebook, TikTok, kumpulan WhatsApp ibu bapa"></label>
+    <label class="field"><span>Kod jemputan affiliate <span class="hint">pilihan — jika anda diajak oleh affiliate lain</span></span><input name="invite_code" maxlength="20" autocomplete="off" style="text-transform:uppercase" placeholder="cth: IQ5566"><small class="inv-check" id="invCheck"></small></label>
     <h3 style="font-size:15px;margin:10px 0 0">Akaun bank untuk menerima komisen</h3>
     <div class="grid-2">
       <label class="field"><span>Bank</span><select name="bank_name" required><option value="">Pilih bank</option><option>Maybank</option><option>CIMB Bank</option><option>Public Bank</option><option>RHB Bank</option><option>Hong Leong Bank</option><option>AmBank</option><option>Bank Islam</option><option>Bank Rakyat</option><option>BSN</option><option>Affin Bank</option><option>Alliance Bank</option><option>Bank Muamalat</option><option>Agrobank</option></select></label>
@@ -89,21 +90,30 @@
   <p class="muted" id="stText"></p>
   <div class="fb-box" id="stFeedback" hidden></div>
   <form id="fixForm" class="stack fix-form" hidden>
-    <h3 style="margin:0;font-size:15px">Hantar semula maklumat bank & penyata</h3>
-    <div class="grid-2">
-      <label class="field"><span>Bank</span><select name="bank_name" required><option value="">Pilih bank</option></select></label>
-      <label class="field"><span>Nama pemegang akaun</span><input name="bank_account_name" required autocomplete="off"></label>
-    </div>
-    <label class="field"><span>No. akaun bank</span><input name="bank_account_no" required inputmode="numeric" autocomplete="off" pattern="[0-9 \-]{8,24}"></label>
-    <label class="field doc-field"><span>Penyata bank <span class="hint">PDF / JPG / PNG, maks 4MB — nama pemegang &amp; no. akaun mesti jelas</span></span><input type="file" name="bank_doc" required accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"></label>
-    <button class="button primary full" type="submit">Hantar semula untuk semakan</button>
+    <h3 style="margin:0;font-size:15px">Betulkan &amp; hantar semula</h3>
+    <p class="hint" style="margin:0">Maklumat yang anda betulkan di sini terus dikemas kini dalam akaun anda. Ubah hanya bahagian yang diminta oleh admin.</p>
+    <details class="fix-more" id="fixProfile"><summary>Maklumat peribadi (nama, telefon, saluran promosi)</summary><div class="stack">
+      <label class="field"><span>Nama penuh</span><input name="full_name" maxlength="120"></label>
+      <label class="field"><span>No. telefon</span><input name="phone" maxlength="20" inputmode="tel"></label>
+      <label class="field"><span>Saluran promosi</span><input name="promo_channel" maxlength="300" placeholder="cth: TikTok @nama, Facebook, WhatsApp group"></label>
+    </div></details>
+    <details class="fix-more" id="fixBank"><summary>Akaun bank &amp; penyata</summary><div class="stack">
+      <div class="grid-2">
+        <label class="field"><span>Bank</span><select name="bank_name"><option value="">Pilih bank</option></select></label>
+        <label class="field"><span>Nama pemegang akaun</span><input name="bank_account_name" autocomplete="off"></label>
+      </div>
+      <label class="field"><span>No. akaun bank <span class="hint" id="fixAccHint"></span></span><input name="bank_account_no" inputmode="numeric" autocomplete="off" pattern="[0-9 \-]{8,24}"></label>
+      <label class="field doc-field"><span>Penyata bank <span class="hint">PDF / JPG / PNG, maks 4MB — nama pemegang &amp; no. akaun mesti jelas</span></span><input type="file" name="bank_doc" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png"></label>
+    </div></details>
+    <button class="button primary full" type="submit">Hantar pembetulan</button>
   </form>
   <div class="actions"><button class="button primary" type="button" id="reJoin" hidden>Daftar semula sebagai affiliate</button><a class="btn-sm" href="index.html">Kembali ke kedai</a></div>
 </div>
 
 <!-- Dashboard affiliate -->
 <div class="aff-section" id="vDash" hidden>
-  <section class="card member-card" id="memberCard">
+  <nav class="dash-nav" id="affTabs" aria-label="Menu dashboard affiliate"><button data-tab="home" class="active">🏠 Ringkasan</button><button data-tab="share">🔗 Kod &amp; pautan</button><button data-tab="kpi">🎯 KPI &amp; jemputan</button><button data-tab="money">💰 Komisen &amp; bayaran</button><button data-tab="account">👤 Profil &amp; bank</button></nav>
+  <section data-tabp="home" class="card member-card" id="memberCard">
     <div class="member-main">
       <span class="eyebrow-dark">KEAHLIAN AFFILIATE</span>
       <h2 id="mTitle">—</h2>
@@ -111,15 +121,15 @@
       <div class="member-meta"><div><span>Yuran</span><b id="mFee">—</b></div><div><span>Akses produk</span><b id="mAccess">—</b></div><div><span>Tamat</span><b id="mExp">—</b></div></div>
     </div>
     <div class="member-act">
-      <button class="button primary" type="button" id="payMember" hidden>Bayar dengan ToyyibPay</button>
+      <button class="button primary" type="button" id="payMember" hidden>Bayar sekarang (FPX / kad)</button>
       <a class="btn-sm" href="akaun.html" id="openLib" hidden>Buka produk saya ↗</a>
       <small class="hint" id="mHint"></small>
     </div>
   </section>
 
-  <section class="card notif-card" id="affNotif"></section>
+  <section data-tabp="home" class="card notif-card" id="affNotif"></section>
 
-  <section class="card aff-code-card">
+  <section data-tabp="share" class="card aff-code-card">
     <div><span class="muted">Kod referral anda</span><div class="aff-code" id="dCode">—</div></div>
     <div>
       <span class="muted">Pautan referral (kod diisi automatik semasa checkout)</span>
@@ -128,9 +138,9 @@
     </div>
   </section>
 
-  <div class="warn-box" id="bankWarn" hidden>Akaun bank anda belum disahkan oleh admin. Komisen tetap direkodkan, tetapi bayaran hanya dibuat selepas akaun bank disahkan.</div>
+  <div data-tabp="home" class="warn-box" id="bankWarn" hidden>Akaun bank anda belum disahkan oleh admin. Komisen tetap direkodkan, tetapi bayaran hanya dibuat selepas akaun bank disahkan.</div>
 
-  <div class="aff-grid">
+  <div data-tabp="home" class="aff-grid">
     <div class="aff-stat"><span>Jumlah klik</span><b id="sClicks">0</b><small>klik pautan referral</small></div>
     <div class="aff-stat"><span>Jumlah pesanan</span><b id="sOrders">0</b><small id="sConv"></small></div>
     <div class="aff-stat"><span>Jumlah jualan</span><b id="sSales">RM0.00</b><small>nilai jualan berbayar</small></div>
@@ -141,41 +151,43 @@
     <div class="aff-stat"><span>Payout seterusnya</span><b id="sNext" style="font-size:18px">—</b><small id="sMin"></small></div>
   </div>
 
-  <section class="card">
+  <section data-tabp="home" class="card">
     <h2>Kemajuan ke payout seterusnya</h2>
     <div class="progress-track"><i id="pBar" style="width:0"></i></div>
     <p class="muted" id="pText" style="margin:0"></p>
   </section>
 
-  <section class="card" id="affAddons" hidden></section>
+  <section data-tabp="kpi" class="card kpi-card" id="affKpi" hidden></section>
 
-  <section class="card"><details><summary class="terms-sum">Terma program affiliate</summary><ul class="terms" id="termsList2" style="margin-top:12px"></ul></details></section>
+  <section data-tabp="share" class="card" id="affAddons" hidden></section>
 
-  <section class="card">
+  <section data-tabp="account" class="card"><details><summary class="terms-sum">Terma program affiliate</summary><ul class="terms" id="termsList2" style="margin-top:12px"></ul></details></section>
+
+  <section data-tabp="share" class="card">
     <h2>Pautan terus ke produk</h2>
     <p class="muted" style="margin:0 0 14px">Kongsi pautan produk tertentu — kod anda tetap diisi automatik.</p>
     <div class="prod-links" id="prodLinks"></div>
   </section>
 
-  <section class="card">
+  <section data-tabp="share" class="card">
     <h2>Teks promosi siap guna</h2>
     <p class="muted" style="margin:0 0 14px">Salin, ubah suai mengikut gaya anda, dan kongsi.</p>
     <div id="promoTexts"></div>
   </section>
 
-  <section class="card">
+  <section data-tabp="money" class="card">
     <h2>Sejarah komisen</h2>
     <div style="overflow-x:auto"><table class="aff-table"><thead><tr><th>Tarikh</th><th>Pesanan</th><th class="num">Jualan</th><th class="num">Komisen</th><th>Status</th><th>Lulus pada</th></tr></thead><tbody id="comRows"></tbody></table></div>
   </section>
 
-  <section class="card">
+  <section data-tabp="money" class="card">
     <h2>Sejarah pembayaran</h2>
     <div style="overflow-x:auto"><table class="aff-table"><thead><tr><th>Tarikh</th><th>Rujukan</th><th>Kaedah</th><th class="num">Jumlah</th><th>Status</th></tr></thead><tbody id="payRows"></tbody></table></div>
   </section>
 
-  <section class="card pe-box" id="profileBox"></section>
+  <section data-tabp="account" class="card pe-box" id="profileBox"></section>
 
-  <section class="card" style="max-width:640px">
+  <section data-tabp="account" class="card" style="max-width:640px">
     <h2>Akaun bank penerima</h2>
     <p class="muted" id="bankNow" style="margin:0 0 14px"></p>
     <form id="bankForm" class="stack">
@@ -196,5 +208,7 @@
 <script src="lib.js"></script>
 <script src="profil-edit.js"></script>
 <script src="aff-addons.js" defer></script>
+<script src="affiliate-kpi.js"></script>
+<script src="dash-tabs.js"></script>
 <script src="affiliate.js"></script>
 </body></html>

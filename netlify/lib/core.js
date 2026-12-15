@@ -1,5 +1,5 @@
 // IQ Pro Digital — fungsi bersama untuk semua fungsi Netlify.
-// Tiada pakej luar: panggil terus REST API Supabase, ToyyibPay dan Resend dengan fetch (Node 18+).
+// Tiada pakej luar: panggil terus REST API Supabase, CHIP / senangPay / ToyyibPay dan Resend dengan fetch (Node 18+).
 
 const crypto = require("crypto");
 
@@ -147,7 +147,7 @@ async function checkReferral(raw, userId, st) {
 const TP_BASE = () => env("TOYYIBPAY_BASE_URL") || (env("TOYYIBPAY_SANDBOX", "true") === "false" ? "https://toyyibpay.com" : "https://dev.toyyibpay.com");
 const tpText = (s, n) => String(s || "").normalize("NFKD").replace(/[^A-Za-z0-9 _]/g, " ").replace(/\s+/g, " ").trim().slice(0, n) || "IQ Pro Digital";
 
-async function createBill(order, { name, description }) {
+async function tpCreateBill(order, { name, description }) {
   checkEnv(["TOYYIBPAY_SECRET_KEY", "TOYYIBPAY_CATEGORY_CODE"]);
   const site = SITE_URL();
   const form = new URLSearchParams({
@@ -175,11 +175,11 @@ async function createBill(order, { name, description }) {
   let data; try { data = JSON.parse(text); } catch { data = null; }
   const billCode = Array.isArray(data) && data[0] && data[0].BillCode;
   if (!billCode) throw Object.assign(new Error("ToyyibPay tidak dapat mencipta bil. " + (text || "").slice(0, 160)), { status: 502 });
-  return { billCode, url: TP_BASE() + "/" + billCode };
+  return { billCode, url: TP_BASE() + "/" + billCode, gateway: "toyyibpay" };
 }
 
 // Sahkan bayaran terus dengan ToyyibPay (jangan percaya data callback semata-mata)
-async function verifyBill(billCode, order) {
+async function tpVerifyBill(billCode, order) {
   const form = new URLSearchParams({ userSecretKey: env("TOYYIBPAY_SECRET_KEY"), billCode });
   const res = await fetch(TP_BASE() + "/index.php/api/getBillTransactions", { method: "POST", body: form });
   let rows; try { rows = await res.json(); } catch { rows = []; }
@@ -187,17 +187,138 @@ async function verifyBill(billCode, order) {
   const ok = rows.find(r => String(r.billpaymentStatus) === "1" &&
     Math.round(parseFloat(r.billpaymentAmount || "0") * 100) === order.total_sen &&
     (!r.billExternalReferenceNo || r.billExternalReferenceNo === order.id));
-  if (ok) return { status: "paid", ref: ok.billpaymentInvoiceNo || ok.billpaymentRefNo || ok.refno || "TP" };
+  if (ok) return { status: "paid", ref: ok.billpaymentInvoiceNo || ok.billpaymentRefNo || ok.refno || "TP", method: "ToyyibPay (FPX / kad)", fee_sen: null };
   if (rows.length && rows.every(r => String(r.billpaymentStatus) === "3")) return { status: "failed" };
   return { status: "pending" };
 }
 const callbackHashOk = b => !b.hash || crypto.createHash("md5")
   .update(env("TOYYIBPAY_SECRET_KEY") + (b.status || b.status_id || "") + (b.order_id || "") + (b.refno || b.transaction_id || "") + "ok").digest("hex") === String(b.hash).toLowerCase();
 
+// ---------- CHIP Collect (https://gate.chip-in.asia) — gateway UTAMA ----------
+// Env: CHIP_BRAND_ID, CHIP_SECRET_KEY (kunci test = mod ujian; kunci live = bayaran sebenar)
+//      CHIP_FPX_FEE_SEN (default 100 = RM1), CHIP_CARD_FEE_PCT (default 2) — anggaran caj untuk laporan Kewangan
+const CHIP_BASE = () => (env("CHIP_BASE_URL") || "https://gate.chip-in.asia/api/v1").replace(/\/+$/, "");
+const chipHeaders = () => ({ authorization: "Bearer " + env("CHIP_SECRET_KEY"), "content-type": "application/json" });
+async function chipCreateBill(order, { name, description }) {
+  checkEnv(["CHIP_SECRET_KEY", "CHIP_BRAND_ID"]);
+  const site = SITE_URL(), back = site + "/bayaran.html?order=" + order.id;
+  const body = {
+    brand_id: env("CHIP_BRAND_ID"),
+    reference: order.id,
+    client: { email: order.email || undefined, full_name: String(order.full_name || "").slice(0, 128) || undefined,
+      phone: String(order.phone || "").replace(/[^\d+]/g, "").slice(0, 32) || undefined },
+    purchase: { currency: "MYR", language: "ms",
+      products: [{ name: String((name ? name + " — " : "") + (description || "")).slice(0, 256) || "IQ Pro Digital", price: order.total_sen, quantity: 1 }] },
+    success_callback: site + "/.netlify/functions/chip-callback",
+    success_redirect: back, failure_redirect: back, cancel_redirect: back,
+    send_receipt: false,
+  };
+  const res = await fetch(CHIP_BASE() + "/purchases/", { method: "POST", headers: chipHeaders(), body: JSON.stringify(body) });
+  const text = await res.text(); let data; try { data = JSON.parse(text); } catch { data = null; }
+  if (!res.ok || !data || !data.id || !data.checkout_url) throw Object.assign(new Error("CHIP tidak dapat mencipta bayaran. " + (text || "").slice(0, 200)), { status: 502 });
+  return { billCode: data.id, url: data.checkout_url, gateway: "chip" };
+}
+// Sahkan terus dengan CHIP (GET /purchases/{id}/) — data callback tidak dipercayai semata-mata
+async function chipVerifyBill(id, order) {
+  if (!env("CHIP_SECRET_KEY")) return { status: "pending" };
+  const res = await fetch(CHIP_BASE() + "/purchases/" + encodeURIComponent(id) + "/", { headers: chipHeaders() });
+  let p; try { p = await res.json(); } catch { p = null; }
+  if (!res.ok || !p) return { status: "pending" };
+  const total = p.purchase && (p.purchase.total ?? p.purchase.total_override);
+  if (p.status === "paid" && Number(total) === Number(order.total_sen) && (!p.reference || p.reference === order.id)) {
+    const pm = String((p.transaction_data && p.transaction_data.payment_method) || p.payment_method || "").toLowerCase();
+    const isFpx = !pm || /fpx/.test(pm);
+    const fee = isFpx ? parseInt(env("CHIP_FPX_FEE_SEN", "100"), 10) : Math.round(order.total_sen * parseFloat(env("CHIP_CARD_FEE_PCT", "2")) / 100);
+    const label = isFpx ? "CHIP (FPX)" : "CHIP (" + (/visa|master|card/.test(pm) ? "kad" : pm) + ")";
+    return { status: "paid", ref: p.id, method: label, fee_sen: fee };
+  }
+  if (["error", "cancelled", "expired", "blocked", "payment_failure"].includes(p.status)) return { status: "failed" };
+  return { status: "pending" };
+}
+
+// ---------- senangPay (Open API) — gateway SIMPANAN ----------
+// Env: SENANGPAY_MERCHANT_ID, SENANGPAY_SECRET_KEY, SENANGPAY_SANDBOX ("true" = sandbox.senangpay.my)
+//      SENANGPAY_FPX_FEE_PCT (default 1.5), SENANGPAY_CARD_FEE_PCT (default 2.5) — anggaran caj untuk laporan Kewangan
+// Dashboard senangPay: Hash Type = SHA256; Return URL = SITE_URL/.netlify/functions/senangpay-return;
+//      Callback URL = SITE_URL/.netlify/functions/senangpay-callback
+const SP_BASE = () => (env("SENANGPAY_SANDBOX") === "true" ? "https://sandbox.senangpay.my" : "https://app.senangpay.my");
+const spHmac = str => crypto.createHmac("sha256", env("SENANGPAY_SECRET_KEY")).update(str).digest("hex");
+const spSafeEq = (a, b) => { a = String(a || "").toLowerCase(); b = String(b || "").toLowerCase();
+  return a.length === b.length && a.length > 0 && crypto.timingSafeEqual(Buffer.from(a), Buffer.from(b)); };
+const spFee = (sen, card) => Math.round(sen * parseFloat(env(card ? "SENANGPAY_CARD_FEE_PCT" : "SENANGPAY_FPX_FEE_PCT", card ? "2.5" : "1.5")) / 100);
+
+async function spCreateBill(order, { name, description }) {
+  checkEnv(["SENANGPAY_MERCHANT_ID", "SENANGPAY_SECRET_KEY"]);
+  // senangPay hanya terima A-Z a-z 0-9 . , - _ dalam "detail" (underscore dipaparkan sebagai ruang)
+  const detail = String((name ? name + " - " : "") + (description || "")).normalize("NFKD")
+    .replace(/[^A-Za-z0-9.,\- ]/g, "").trim().replace(/\s+/g, "_").slice(0, 500) || "IQ_Pro_Digital";
+  const amount = (order.total_sen / 100).toFixed(2), orderId = String(order.id);
+  const p = new URLSearchParams({ detail, amount, order_id: orderId, hash: spHmac(env("SENANGPAY_SECRET_KEY") + detail + amount + orderId) });
+  if (order.full_name) p.set("name", String(order.full_name).slice(0, 100));
+  if (order.email) p.set("email", order.email);
+  if (order.phone) p.set("phone", String(order.phone).replace(/[^\d+]/g, "").slice(0, 15));
+  return { billCode: orderId, url: SP_BASE() + "/payment/" + encodeURIComponent(env("SENANGPAY_MERCHANT_ID")) + "?" + p, gateway: "senangpay" };
+}
+// Semak tandatangan data yang senangPay hantar ke Return URL / Callback URL
+// hash = HMAC-SHA256(secret, secret + status_id + order_id + transaction_id + msg)
+function spReturnOk(b) {
+  if (!env("SENANGPAY_SECRET_KEY") || !b || !b.hash) return false;
+  return spSafeEq(b.hash, spHmac(env("SENANGPAY_SECRET_KEY") + (b.status_id ?? "") + (b.order_id ?? "") + (b.transaction_id ?? "") + (b.msg ?? "")));
+}
+// Tanya terus senangPay (query_order_status) — digunakan oleh halaman bayaran jika callback lambat
+async function spVerifyBill(orderId, order) {
+  const mid = env("SENANGPAY_MERCHANT_ID"), sk = env("SENANGPAY_SECRET_KEY");
+  if (!mid || !sk) return { status: "pending" };
+  const url = SP_BASE() + "/apiv1/query_order_status?" + new URLSearchParams({ merchant_id: mid, order_id: String(orderId), hash: spHmac(mid + sk + orderId) });
+  let r; try { r = await (await fetch(url)).json(); } catch { return { status: "pending" }; }
+  const rows = Array.isArray(r && r.data) ? r.data : (r && r.data ? [r.data] : []);
+  let failed = false;
+  for (const d of rows) {
+    const pi = d.payment_info || {}, st = String(pi.status || d.status || "").toLowerCase();
+    if (st === "paid") {
+      const g = d.order_detail && d.order_detail.grand_total;
+      if (g != null && g !== "") {
+        const sen = /\./.test(String(g)) ? Math.round(parseFloat(g) * 100) : parseInt(g, 10);
+        if (sen !== Number(order.total_sen)) continue;          // jumlah tidak sepadan — jangan luluskan
+      }
+      const card = /card|kad|visa|master/i.test(pi.payment_mode || "");
+      return { status: "paid", ref: pi.transaction_reference || d.transaction_reference || "SP", method: "senangPay (" + (card ? "kad" : (pi.payment_mode || "FPX")) + ")", fee_sen: spFee(order.total_sen, card) };
+    }
+    if (st === "failed") failed = true;
+  }
+  return { status: failed ? "failed" : "pending" };
+}
+// Proses data Return / Callback senangPay (sudah disemak tandatangan). Pulangkan order id.
+async function spHandleReturn(b) {
+  if (!spReturnOk(b)) return { ok: false };
+  const o = isUuid(b.order_id) && await db.one("orders", "select=id,status,total_sen,bill_code,gateway&id=eq." + q(b.order_id));
+  if (!o) return { ok: false };
+  if (o.status === "pending") {
+    if (String(b.status_id) === "1") {
+      const v = await spVerifyBill(o.id, o).catch(() => ({ status: "pending" }));
+      await markPaid(o.id, (v.status === "paid" && v.ref) || b.transaction_id || "SP", v.status === "paid" ? v.method : "senangPay (FPX / kad)",
+        v.status === "paid" ? v.fee_sen : spFee(o.total_sen, false));
+    } else if (String(b.status_id) === "0") {
+      await db.update("orders", "id=eq." + q(o.id) + "&status=eq.pending", { status: "failed" });
+    }
+  }
+  return { ok: true, id: o.id };
+}
+
+// ---------- Pilih gateway ----------
+// PAYMENT_GATEWAY = "chip" | "senangpay" | "toyyibpay". Jika tidak ditetapkan, ikut kunci yang ada: CHIP → senangPay → ToyyibPay.
+const GATEWAY = () => (env("PAYMENT_GATEWAY") || (env("CHIP_SECRET_KEY") ? "chip" : env("SENANGPAY_SECRET_KEY") ? "senangpay" : "toyyibpay")).toLowerCase().trim();
+const createBill = (order, info) => { const g = GATEWAY();
+  return g === "chip" ? chipCreateBill(order, info) : g === "senangpay" ? spCreateBill(order, info) : tpCreateBill(order, info); };
+// Setiap pesanan disahkan mengikut gateway asalnya (walaupun gateway utama sudah ditukar)
+const verifyBill = (billCode, order) => (order.gateway === "chip" ? chipVerifyBill(billCode, order)
+  : order.gateway === "senangpay" ? spVerifyBill(order.id, order) : tpVerifyBill(billCode, order));
+
 // ---------- Tandakan dibayar (sekali sahaja) + e-mel ----------
-async function markPaid(orderId, ref, method) {
+async function markPaid(orderId, ref, method, feeSen) {
   const rows = await db.update("orders", "id=eq." + q(orderId) + "&status=eq.pending",
-    { status: "paid", payment_ref: ref || null, payment_method: method || null, paid_at: new Date().toISOString() });
+    { status: "paid", payment_ref: ref || null, payment_method: method || null, paid_at: new Date().toISOString(),
+      ...(feeSen != null ? { payment_fee_sen: feeSen } : {}) });
   if (rows && rows[0]) { await sendReceipt(rows[0].id).catch(e => console.error("E-mel gagal:", e.message)); return rows[0]; }
   return null;   // sudah dibayar sebelum ini (callback berganda)
 }
@@ -225,13 +346,19 @@ async function sendReceipt(orderId) {
   const keys = lic.length ? `<h3 style="margin:24px 0 8px">License key anda <span style="color:#888;font-weight:normal;font-size:13px">/ Your license key</span></h3>` + lic.map(l =>
     `<div style="background:#f4f1ff;border-radius:10px;padding:12px 14px;margin-bottom:8px"><b>${escH(l.products && l.products.title)}</b><br><code style="font-size:16px;letter-spacing:1px">${escH(l.license_key)}</code>${l.products && l.products.app_url ? `<br><a href="${escH(l.products.app_url)}">Buka produk / Open product →</a>` : ""}</div>`).join("") : "";
   const isMember = o.order_type === "membership";
+  const aff = isMember && o.user_id ? await db.one("affiliates", "select=code,full_name&user_id=eq." + q(o.user_id)).catch(() => null) : null;
+  const affBox = aff && aff.code ? `<div style="background:#eefaf4;border:1px solid #bfe6d3;border-radius:12px;padding:14px 16px;margin:18px 0">
+      <b style="font-size:15px">🎉 Selamat datang ke program affiliate IQ Pro Digital!</b><br>
+      Kod referral anda: <b style="font-size:20px;letter-spacing:1px">${escH(aff.code)}</b><br>
+      Pautan anda: <a href="${site}/index.html?ref=${encodeURIComponent(aff.code)}">${site.replace(/^https?:\/\//, "")}/index.html?ref=${escH(aff.code)}</a><br>
+      <span style="font-size:13px;color:#555">Kongsi pautan ini — setiap pembelian melalui kod anda direkodkan sebagai komisen dalam dashboard affiliate. Admin akan mengesahkan akaun bank anda sebelum payout pertama.</span></div>` : "";
   const html = `<div style="font-family:Arial,Helvetica,sans-serif;max-width:560px;margin:auto;color:#1d1640">
     <h2 style="margin:0 0 4px">Terima kasih, ${escH((o.full_name || "").split(" ")[0] || "pelanggan")}! <span style="color:#888;font-weight:normal;font-size:16px">· Thank you!</span></h2>
     <p style="color:#555;margin:0 0 18px">Bayaran untuk pesanan <b>${escH(o.order_no)}</b> telah diterima.<br><span style="color:#888;font-size:13px">Payment for order <b>${escH(o.order_no)}</b> has been received.</span></p>
     <table style="width:100%;border-collapse:collapse;font-size:14px">${items}
       ${o.discount_sen ? `<tr><td style="padding:8px 0">Diskaun / Discount${o.discount_code ? " (" + escH(o.discount_code) + ")" : ""}</td><td style="text-align:right">-${rm(o.discount_sen)}</td></tr>` : ""}
       <tr><td style="padding:10px 0;font-weight:bold">Jumlah dibayar / Amount paid</td><td style="text-align:right;font-weight:bold">${rm(o.total_sen)}</td></tr></table>
-    ${keys}
+    ${keys}${affBox}
     <p style="margin:24px 0">${isMember
       ? `<a href="${site}/affiliate.html" style="background:#5a3fd8;color:#fff;padding:12px 18px;border-radius:10px;text-decoration:none">Buka dashboard affiliate / Open affiliate dashboard</a>`
       : `<a href="${site}/akaun.html" style="background:#5a3fd8;color:#fff;padding:12px 18px;border-radius:10px;text-decoration:none">Muat turun di Akaun saya / Download in My account</a>`}</p>
@@ -249,7 +376,7 @@ async function sendReceipt(orderId) {
   return true;
 }
 
-// Cipta pesanan yuran keahlian affiliate + bil ToyyibPay → pulangkan URL bayaran
+// Cipta pesanan yuran keahlian affiliate + bil payment gateway (CHIP / senangPay / ToyyibPay) → pulangkan URL bayaran
 async function startMembership(user) {
   const m = await db.rpc("affiliate_membership_quote", { p_user: user.id });
   if (!m || !m.ok) throw Object.assign(new Error((m && m.error) || "Tidak dapat memproses keahlian."), { status: 400 });
@@ -261,7 +388,7 @@ async function startMembership(user) {
   await db.insert("order_items", [{ order_id: order.id, product_id: null, title, price_sen: m.fee_sen, kind: "membership" }]);
   if (order.total_sen === 0) { await markPaid(order.id, "FREE", "Percuma"); return "bayaran.html?order=" + order.id; }
   const bill = await createBill(order, { name: "Keahlian Affiliate IQ Pro", description: title });
-  await db.update("orders", "id=eq." + order.id, { bill_code: bill.billCode });
+  await db.update("orders", "id=eq." + order.id, { bill_code: bill.billCode, gateway: bill.gateway });
   return bill.url;
 }
 
@@ -272,4 +399,4 @@ const handler = fn => async event => {
 };
 
 module.exports = { env, SITE_URL, json, fail, parseBody, checkEnv, sb, db, q, getUser, isAdmin, signedUrl, rm, cleanCode, isUuid, orderNo,
-  priceNow, buildQuote, checkReferral, createBill, verifyBill, callbackHashOk, markPaid, sendReceipt, sendEmail, handler, TP_BASE, startMembership, SUPABASE_URL, SERVICE_KEY };
+  priceNow, buildQuote, checkReferral, createBill, verifyBill, callbackHashOk, markPaid, sendReceipt, sendEmail, handler, TP_BASE, GATEWAY, spHandleReturn, startMembership, SUPABASE_URL, SERVICE_KEY };

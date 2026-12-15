@@ -318,6 +318,17 @@ BD.fillAcctEmail = async () => {
     try { localStorage.removeItem("mocksess"); } catch {}
     location.reload();
   });
-  const init = () => { notice(); whoBar(); };
+  // E-mel "Pendaftaran berjaya" — dihantar sekali sahaja oleh server selepas e-mel pengguna disahkan
+  async function welcomeOnce() {
+    try {
+      if (/\/admin(\.html)?$/.test(location.pathname)) return;
+      const s = await BD.session(); if (!s || !s.user) return;
+      const u = s.user, key = "iq_welcome_" + u.id;
+      if (!(u.email_confirmed_at || u.confirmed_at) || localStorage.getItem(key)) return;
+      const r = await BD.api("welcome-email", { kind: "customer" });
+      if (r && (r.sent || r.already || r.reason === "old_account")) localStorage.setItem(key, "1");
+    } catch {}
+  }
+  const init = () => { notice(); whoBar(); setTimeout(welcomeOnce, 1500); };
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init); else init();
 })();

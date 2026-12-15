@@ -108,6 +108,8 @@ function renderLevelFilter() {
   sel.hidden = !subs.length;
 }
 
+let shownN = 0, lastSig = null;
+const PAGE = () => (innerWidth < 640 ? 10 : innerWidth < 1200 ? 16 : 20);
 function renderProducts() {
   const term = search.value.trim().toLowerCase();
   document.querySelectorAll("[data-cat-count]").forEach(el => { const k = el.dataset.catCount, n = k === "Semua" ? products.length : products.filter(p => catOf(p) === k).length; el.textContent = n ? n + " produk" : "Akan datang"; if (el.parentElement.classList.contains("cat-chip")) el.textContent = n; });
@@ -118,7 +120,15 @@ function renderProducts() {
   if (sort.value === "low") list = [...list].sort((a, b) => priceOf(a) - priceOf(b));
   if (sort.value === "high") list = [...list].sort((a, b) => priceOf(b) - priceOf(a));
   const inCart = new Set(cart.get().map(i => i.id));
-  grid.innerHTML = list.map(cardHtml).join("");
+  // Paparan berperingkat: produk banyak → tunjuk sebahagian dahulu, butang "Lihat lagi"
+  const sig = [term, sort.value, activeCategory, activeLevel, activeSubject].join("|");
+  if (sig !== lastSig) { shownN = PAGE(); lastSig = sig; }
+  grid.innerHTML = list.slice(0, shownN).map(cardHtml).join("");
+  let more = $("#moreBox");
+  if (!more) { more = document.createElement("div"); more.id = "moreBox"; more.className = "more-box"; grid.after(more);
+    more.addEventListener("click", e => { if (e.target.closest("[data-more]")) { shownN += PAGE(); renderProducts(); } }); }
+  const left = list.length - Math.min(shownN, list.length);
+  more.innerHTML = left > 0 ? `<p>Memaparkan ${Math.min(shownN, list.length)} daripada ${list.length} produk</p><button type="button" class="more-btn" data-more>Lihat lagi produk (${left})</button>` : "";
   $("#emptyState").hidden = list.length > 0;
   renderWeek(inCart);
 }
@@ -147,7 +157,7 @@ function cardHtml(p) {
       '<button type="button" class="detail-link" data-detail="' + esc(p.id) + '">Lihat butiran penuh →</button>' +
       '<div class="product-bottom"><span class="price-wrap"><span class="price">' + rm(priceOf(p)) + "</span>" +
       (sale ? '<s class="was">' + rm(p.price_sen) + "</s>" : "") + "</span>" +
-      '<button class="add-button" data-add="' + esc(p.id) + '"' + (inCart.has(p.id) ? " data-in" : "") + ">" + (inCart.has(p.id) ? "✓ Dalam troli" : "+ Tambah ke troli") + "</button>" +
+      '<button class="add-button" data-add="' + esc(p.id) + '"' + (inCart.has(p.id) ? " data-in" : "") + ">" + (inCart.has(p.id) ? "✓ Dalam troli" : '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="20" r="1.4"/><circle cx="18" cy="20" r="1.4"/><path d="M2.5 3.5h3l2.4 11.2a1.5 1.5 0 0 0 1.5 1.2h8.3a1.5 1.5 0 0 0 1.5-1.1l1.6-6.8H6.6"/></svg><span data-noi18n>Add to cart</span>') + "</button>" +
       "</div></div></article>";
   }
 }
@@ -271,7 +281,7 @@ $("#payForm").addEventListener("submit", async e => {
     location.href = r.redirect;
   } catch (err) {
     toast(err.message, "bad");
-    btn.disabled = false; btn.textContent = "Bayar dengan ToyyibPay";
+    btn.disabled = false; btn.textContent = "Bayar sekarang (FPX / kad)";
     refreshQuote();
   }
 });

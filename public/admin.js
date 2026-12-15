@@ -55,7 +55,7 @@ $("#topLogout").addEventListener("click", async () => { await sb.auth.signOut();
 // ======================= Navigation =======================
 const loaders = {};
 const viewStack = [];
-const VIEW_NAME = { overview: "Ringkasan", products: "Produk", orders: "Pesanan", customers: "Pelanggan", codes: "Kod diskaun", shop: "Tetapan kedai", affiliates: "Affiliate", sellers: "Seller", complaints: "Aduan", reviews: "Ulasan" };
+const VIEW_NAME = { overview: "Ringkasan", products: "Produk", orders: "Pesanan", customers: "Pelanggan", codes: "Kod diskaun", shop: "Tetapan kedai", affiliates: "Affiliate", sellers: "Seller", complaints: "Aduan", reviews: "Ulasan", activity: "Aktiviti ahli", finance: "Kewangan" };
 function show(view, fromBack) {
   if (!fromBack && viewStack[viewStack.length - 1] !== view) viewStack.push(view);
   const prev = viewStack[viewStack.length - 2];
@@ -357,7 +357,7 @@ async function openOrder(id) {
       <div><span>Kod diskaun</span><b>${o.discount_code ? esc(o.discount_code) + " (-" + rm(o.discount_sen) + ")" : "—"}</b></div>
       <div><span>Kod referral</span><b>${o.referral_code ? esc(o.referral_code) + (o.referral_type === "store" ? " (kedai)" : o.referral_type === "seller" ? " (kod seller — tiada komisen affiliate)" : o.self_referral ? " (kod sendiri — tiada komisen)" : "") : o.referral_type === "direct" ? "Tiada — beli terus (tiada komisen affiliate)" : "—"}</b></div>
       <div><span>Komisen affiliate</span><b>${comLine(o.id)}</b></div>
-      <div><span>Bil ToyyibPay</span><b>${esc(o.bill_code || "—")}</b></div>
+      <div><span>Rujukan gateway</span><b>${esc(o.bill_code || "—")}</b></div>
       <div><span>Rujukan bayaran</span><b>${esc(o.payment_ref || "—")}</b></div>
     </div>
     <table class="atable"><thead><tr><th>Item</th><th>Jenis</th><th class="num">Harga</th></tr></thead><tbody>
@@ -492,7 +492,7 @@ const arpc = async (n, a) => {
 $$("#affSeg button").forEach(b => b.addEventListener("click", () => {
   affTab = b.dataset.aff; $$("#affSeg button").forEach(x => x.classList.toggle("active", x === b));
   $$("[data-aff-panel]").forEach(p => (p.hidden = p.dataset.affPanel !== affTab));
-  ({ list: renderAffs, coms: renderComs, pay: loadPayouts, set: loadAffSettings })[affTab]();
+  ({ list: renderAffs, coms: renderComs, pay: loadPayouts, set: loadAffSettings, kpi: () => window.loadKpi && window.loadKpi() })[affTab]();
 }));
 
 async function refreshAffBadge() {
@@ -502,6 +502,7 @@ async function refreshAffBadge() {
 loaders.affiliates = async () => {
   try {
     [affs, coms] = await Promise.all([arpc("admin_affiliates"), arpc("admin_commissions")]);
+    try { const inv = await arpc("admin_affiliate_invites"); const m = new Map(inv.map(x => [x.id, x])); affs.forEach(a => Object.assign(a, m.get(a.id) || {})); window.__affInvites = m; } catch {}
     const act = affs.filter(a => a.status === "active"), pend = affs.filter(a => a.status === "pending");
     const sum = st => coms.filter(c => c.status === st).reduce((x, c) => x + c.amount_sen, 0);
     $("#aActive").textContent = act.length; $("#aPendingN").textContent = pend.length + " menunggu kelulusan";
@@ -509,13 +510,13 @@ loaders.affiliates = async () => {
     $("#aOwed").textContent = rm(sum("pending") + sum("approved")); $("#aOwedN").textContent = rm(sum("pending")) + " pending · " + rm(sum("approved")) + " diluluskan";
     $("#aPaid").textContent = rm(sum("paid")); $("#aPaidN").textContent = coms.filter(c => c.status === "paid").length + " komisen";
     $("#affBadge").hidden = !pend.length; $("#affBadge").textContent = pend.length; window.applyTaskBadges?.();
-    ({ list: renderAffs, coms: renderComs, pay: loadPayouts, set: loadAffSettings })[affTab]();
+    ({ list: renderAffs, coms: renderComs, pay: loadPayouts, set: loadAffSettings, kpi: () => window.loadKpi && window.loadKpi() })[affTab]();
   } catch (e) { fail(e); }
 };
 
 function renderAffs() {
   const q = $("#affSearch").value.trim().toLowerCase(), st = $("#affStatus").value;
-  const list = affs.filter(a => (!st || a.status === st) && [a.full_name, a.email, a.code].join(" ").toLowerCase().includes(q));
+  const list = affs.filter(a => (!st || a.status === st || (st === "invited" && a.inviter_id)) && [a.full_name, a.email, a.code, a.inviter_name, a.inviter_code].join(" ").toLowerCase().includes(q));
   $("#affRows").innerHTML = list.length ? list.map(a => {
     const btn = (act, label, cls = "") => `<button class="btn-sm ${cls}" type="button" data-aff-act="${act}" data-id="${a.id}">${label}</button>`;
     const view = `<button class="btn-sm ${a.status === "pending" ? "solid" : ""}" type="button" data-aff-view="${a.id}">Semak</button>`;
@@ -523,7 +524,7 @@ function renderAffs() {
       : a.status === "active" ? (a.bank_verified ? "" : `<button class="btn-sm solid" type="button" data-aff-view="${a.id}">📄 Semak penyata</button>`) + btn("suspend", "Gantung", "danger")
       : a.status === "suspended" ? btn("reactivate", "Aktifkan semula") : "");
     const flags = [a.refunds ? a.refunds + " refund" : "", a.clicks > 50 && a.conversion > 30 ? "penukaran luar biasa" : ""].filter(Boolean);
-    return `<tr><td><b>${esc(a.full_name)}</b><br><small class="muted">${esc(a.email)} · ${esc(a.promo_channel || "")}</small>${flags.length ? `<br><span class="flag">⚠ ${esc(flags.join(", "))}</span>` : ""}</td>
+    return `<tr><td><b>${esc(a.full_name)}</b><br><small class="muted">${esc(a.email)} · ${esc(a.promo_channel || "")}</small>${a.inviter_id ? `<br><span class="inv-tag">👥 Dijemput oleh ${esc(a.inviter_name || "")} <code>${esc(a.inviter_code || "")}</code></span>` : ""}${a.invited_count ? `<br><span class="inv-tag own">🤝 ${a.invited_count} affiliate jemputan</span>` : ""}${flags.length ? `<br><span class="flag">⚠ ${esc(flags.join(", "))}</span>` : ""}</td>
       <td>${a.code ? `<code>${esc(a.code)}</code>` : '<span class="muted">—</span>'}</td>
       <td><span class="pill ${a.status}">${ASTATUS[a.status]}</span>${a.status === "active" ? `<br><small class="${a.membership_state === "active" ? "muted" : "flag"}">${MSTATE[a.membership_state]}${a.membership_expires_at ? " · " + DATE.format(new Date(a.membership_expires_at)) : ""}</small>` : ""}${a.suspended_reason ? `<br><small class="muted">${esc(a.suspended_reason)}</small>` : ""}</td>
       <td>${esc(a.bank_name)} ····${esc(a.bank_account_last4)} ${(() => { const c = window.affDocCheck?.(a, { emailOk: null, paid: a.membership_state && a.membership_state !== "unpaid" }); return c ? (c.complete ? '<span class="doc-chip ok" title="Dokumen lengkap">📄 Lengkap</span>' : '<span class="doc-chip bad" title="' + esc(c.missing.map(m => m.label).join(", ") || "Penyata ditolak") + '">⚠ Tak lengkap</span>') : ""; })()}<br>${a.bank_verified ? '<small class="muted">✓ disahkan</small>' : a.bank_doc_note ? '<small class="flag">diminta betulkan</small>' : a.bank_doc_path ? '<small class="flag">penyata menunggu semakan</small>' : '<small class="flag">tiada penyata</small>'}</td>

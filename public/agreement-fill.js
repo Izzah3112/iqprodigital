@@ -9,7 +9,7 @@ window.fillAgreement = function (root, { platform = {}, seller = null, record = 
   const idTxt = [S.id_no, S.ssm_no ? "SSM " + S.ssm_no : null].filter(Boolean).join(" · ") || null;
   const MAP = {
     "first:A": [[/^Registered name/, v(P.legal_name)], [/^SSM registration/, v(P.ssm_no)], [/^Business address/, v(P.address)], [/^Email/, v(P.email)], [/^Website/, v(P.domain)]],
-    "first:D": [[/^Name$/, v(P.legal_name)], [/^Approval of Seller account/, fmt(approvedAt)]],
+    "first:D": [[/^Name( \/ Nama)?$/, v(P.legal_name)], [/^Approval of Seller account/, fmt(approvedAt)]],
     "second:A": seller ? [[/^Seller type/, v(S.seller_type)], [/^Full name or company name/, v(S.full_name)], [/^Store name/, v(S.store_name)],
       [/^NRIC, passport or SSM/, idTxt], [/^Authorised representative/, isCo ? v(S.full_name) : "Tidak berkenaan"], [/^Address/, v(S.address)],
       [/^Email & phone/, [S.email, S.phone].filter(Boolean).join(" · ") || null], [/^Settlement bank account/, bank], [/^Seller ID/, v(S.seller_code) || "Akan dijana bila diluluskan"]] : [],

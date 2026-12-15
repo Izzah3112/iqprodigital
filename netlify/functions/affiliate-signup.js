@@ -51,6 +51,8 @@ exports.handler = handler(async event => {
   // ---- 3. affiliate + kod referral ----
   await db.rpc("affiliate_join_for", { p_user: user.id, p_full_name: b.full_name, p_phone: b.phone, p_channel: b.promo_channel || "",
     p_bank_name: b.bank_name, p_bank_account_name: b.bank_account_name, p_bank_account_no: b.bank_account_no, p_bank_doc: path });
+  // affiliate yang mendaftar melalui pautan jemputan affiliate lain (?ref=KOD) → rekod penjemput
+  if (b.ref) await db.rpc("iq_set_inviter", { p_user: user.id, p_code: String(b.ref).slice(0, 20) }).catch(e => console.error("Rekod penjemput gagal:", e.message));
 
   // ---- 4. bil yuran keahlian ----
   const redirect = await startMembership({ id: user.id, email });

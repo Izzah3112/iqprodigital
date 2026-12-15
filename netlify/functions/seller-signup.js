@@ -73,6 +73,7 @@ exports.handler = handler(async event => {
       bank_name: b.bank_name, bank_account_name: b.bank_account_name, bank_account_no: b.bank_account_no, declarations: b.declarations,
       signature: b.signature, about: b.about || null, ssm_no: b.ssm_no || null, documents: docs,
     });
+    await require("../lib/emails").sellerApplied(tk.uid).catch(e => console.error("E-mel permohonan seller gagal:", e.message));
     return json({ ok: true, email: tk.email });
   }
   return fail("Langkah tidak dikenali.");

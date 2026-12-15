@@ -1,5 +1,10 @@
 // Kamus BM → EN (dijana; edit bebas). Kunci = teks BM tepat seperti dipaparkan.
 window.I18N_EN = {
+  "Hantar e-mel kepada kami untuk bertanya tentang kandungan, format atau akses sebelum membuat pesanan.": "Email us to ask about content, format or access before ordering.",
+  "E-mel kami ↗": "Email us ↗",
+  "Ada soalan tentang produk, bayaran atau akaun anda? Hantar e-mel kepada kami dan kami akan membalas secepat mungkin.": "Questions about a product, payment or your account? Email us and we will reply as soon as possible.",
+  "E-mel:": "Email:",
+  "✉️ Hantar e-mel": "✉️ Send email",
   "pada kod, isi nama dan no. telefon, kemudian bayar melalui FPX atau kad.": "in the code field, fill in your name and phone no., then pay by FPX or card.",
   "Pembayaran melalui FPX perbankan dalam talian & kad (payment gateway berlesen). Selepas bayaran disahkan, produk boleh terus dimuat turun di halaman Akaun dan resit dihantar ke e-mel anda.": "Payment via FPX online banking & cards (licensed payment gateway). Once payment is confirmed, products can be downloaded right away on the Account page and the receipt is sent to your email.",
   "Bayar sekarang (FPX / kad)": "Pay now (FPX / card)",

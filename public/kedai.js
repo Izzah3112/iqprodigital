@@ -35,6 +35,8 @@
   document.title = st.store_name + " | IQ Pro Digital";
   document.documentElement.style.setProperty("--store", color);
   document.documentElement.style.setProperty("--store-ink", inkFor(color));
+  // Gambar banner kedai (pilihan) — jika tiada, latar warna kedai digunakan
+  if (st.banner_path) { const cov = $("#cover"); cov.classList.add("has-img"); cov.style.setProperty("--banner", 'url("' + imageUrl(st.banner_path).replace(/"/g, "%22") + '")'); }
 
   // ---------- Profil ----------
   $("#sLogo").innerHTML = st.logo_path ? '<img src="' + esc(imageUrl(st.logo_path)) + '" alt="Logo ' + esc(st.store_name) + '">' : "<span>" + esc(st.store_name.trim()[0] || "?") + "</span>";

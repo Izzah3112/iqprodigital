@@ -7,7 +7,7 @@ const showForm = id => { forms.forEach(f => ($("#" + f).hidden = f !== id)); doc
 const busy = (form, on, label) => { const b = form.querySelector("[type=submit]"); b.disabled = on; if (label) b.textContent = label; };
 const DATE = new Intl.DateTimeFormat("ms-MY", { day: "numeric", month: "short", year: "numeric" });
 const STATUS = { paid: "Dibayar", pending: "Belum dibayar", failed: "Gagal", cancelled: "Dibatalkan", refunded: "Dipulangkan" };
-let recovering = false;
+let recovering = !!window.__iqRecovery; // pautan reset kata laluan dari e-mel
 
 document.querySelectorAll("[data-tab]").forEach(b => b.addEventListener("click", () => showForm(b.dataset.tab + "Form")));
 $("#forgotBtn").addEventListener("click", () => showForm("forgotForm"));
@@ -48,9 +48,26 @@ $("#registerForm").addEventListener("submit", async e => {
 
 $("#forgotForm").addEventListener("submit", async e => {
   e.preventDefault(); const f = e.target; busy(f, true);
-  await sb.auth.resetPasswordForEmail(f.email.value.trim(), { redirectTo: location.origin + "/akaun.html" });
-  busy(f, false); toast("Jika e-mel itu berdaftar, pautan tetapan semula telah dihantar.", "good"); showForm("loginForm");
+  const { error } = await sb.auth.resetPasswordForEmail(f.email.value.trim(), { redirectTo: location.origin + "/akaun.html" });
+  busy(f, false);
+  if (error) {
+    const m = String(error.message || "");
+    toast(/rate limit|too many|seconds/i.test(m) ? "Terlalu banyak permintaan dalam masa singkat. Sila tunggu beberapa minit, kemudian cuba lagi."
+      : /smtp|sending|email/i.test(m) ? "E-mel tidak dapat dihantar sekarang. Sila cuba lagi sebentar lagi atau hubungi customerservices@iqprodigital.com."
+      : m, "bad");
+    return;
+  }
+  toast("Pautan tetapan semula telah dihantar. Semak peti masuk dan folder Spam e-mel anda.", "good"); showForm("loginForm");
 });
+// Pautan reset dari e-mel yang tamat tempoh / sudah digunakan
+if (window.__iqAuthError) {
+  const code = window.__iqAuthError.get("error_code") || "";
+  history.replaceState(null, "", location.pathname + location.search);
+  setTimeout(() => {
+    toast(/expired|otp/i.test(code) ? "Pautan dalam e-mel sudah tamat tempoh atau telah digunakan. Sila minta pautan baharu." : "Pautan tidak sah. Sila minta pautan baharu.", "bad");
+    showForm("forgotForm");
+  }, 300);
+}
 
 $("#resetForm").addEventListener("submit", async e => {
   e.preventDefault(); const f = e.target;
@@ -74,7 +91,7 @@ $("#library").addEventListener("click", async e => {
   const dl = e.target.closest("[data-dl]");
   if (dl) {
     dl.disabled = true; const t = dl.textContent; dl.textContent = "Menyediakan…";
-    try { const r = await api("download", { product: dl.dataset.dl }); location.href = r.url; }
+    try { const r = await api("download", { product: dl.dataset.dl, file: parseInt(dl.dataset.dlf || "0", 10) }); location.href = r.url; }
     catch (err) { toast(err.message, "bad"); }
     dl.disabled = false; dl.textContent = t;
   }
@@ -169,18 +186,26 @@ async function loadDashboard(user) {
     return '<button class="btn-sm' + (r ? "" : " rv-cta") + '" type="button" data-rv="' + esc(p.id) + '" data-rvt="' + esc(p.title) + '">' + (r ? BD.stars(r.rating) + " Edit ulasan" : "⭐ Beri ulasan") + "</button>" + (r ? '<small class="rv-st">' + st + "</small>" : "");
   };
   const items = (lib || []).filter(p => p.kind !== "bundle" || p.file_path);
+  // Fail utama + fail tambahan (bundle, maks 5 fail)
+  const dlButtons = p => {
+    const extra = Array.isArray(p.extra_files) ? p.extra_files.filter(f => f && f.path) : [];
+    if (!extra.length) return '<button class="btn-sm solid" type="button" data-dl="' + esc(p.id) + '">Muat turun</button>';
+    const all = [{ name: p.file_name || "Fail 1" }, ...extra];
+    return '<div class="dl-files"><small class="muted">' + all.length + ' fail dalam produk ini</small>' + all.map((f, i) =>
+      '<button class="btn-sm' + (i ? "" : " solid") + '" type="button" data-dl="' + esc(p.id) + '" data-dlf="' + i + '" title="' + esc(f.name) + '">⬇ ' + esc(f.name || "Fail " + (i + 1)) + "</button>").join("") + "</div>";
+  };
   $("#library").innerHTML = items.length ? items.map(p => {
     const img = imageUrl(p.image_path);
     const ks = (keys[p.id] || []).map(k => k.status === "active"
       ? '<span class="key">' + esc(k.license_key) + ' <button type="button" data-copy="' + esc(k.license_key) + '">Salin</button></span>'
       : '<span class="key" style="opacity:.5">' + esc(k.license_key) + " (dibatalkan)</span>").join(" ");
     const actions = [
-      p.file_path ? '<button class="btn-sm solid" type="button" data-dl="' + esc(p.id) + '">Muat turun</button>' : "",
+      p.file_path ? dlButtons(p) : "",
       p.kind === "license" && p.app_url ? '<a class="btn-sm" href="' + esc(p.app_url) + '" target="_blank" rel="noopener">Buka produk</a>' : "",
       rvBtn(p),
     ].join("");
     return '<div class="lib-item"><div class="lib-thumb" style="--c:' + esc(p.color) + '">' + (img ? BD.photoHtml(img, p.title) : iconSvg(p.icon)) + "</div>" +
-      "<div><h3>" + esc(p.title) + '</h3>' + (p.via_membership ? '<span class="pill approved" style="margin-bottom:4px">Akses keahlian affiliate · hingga ' + DATE.format(new Date(p.membership_expires_at)) + "</span>" : "") + '<div class="muted">' + (p.kind === "license" ? "App berlesen — satu key, satu peranti pada satu masa" : esc(p.file_name || "Fail digital")) + "</div>" + ks + "</div>" +
+      "<div><h3>" + esc(p.title) + '</h3>' + (p.via_membership ? '<span class="pill approved" style="margin-bottom:4px">Akses keahlian affiliate · hingga ' + DATE.format(new Date(p.membership_expires_at)) + "</span>" : "") + '<div class="muted">' + (p.kind === "license" ? "App berlesen — satu key, satu peranti pada satu masa" : (p.extra_files?.length ? (p.extra_files.length + 1) + " fail digital" : esc(p.file_name || "Fail digital"))) + "</div>" + ks + "</div>" +
       '<div class="lib-actions">' + (actions || '<span class="muted">Fail akan tersedia tidak lama lagi</span>') + "</div></div>";
   }).join("") : '<div class="empty-box">Belum ada produk. <a class="link-btn" href="index.html#produk">Lihat koleksi</a></div>';
 

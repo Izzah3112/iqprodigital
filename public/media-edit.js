@@ -13,7 +13,7 @@
         '<label class="field"><span>Video pratonton (YouTube) <span class="hint">boleh guna video "Unlisted" · cth. https://youtu.be/abc123</span></span>' +
           '<input class="me-video" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=…"><small class="me-vmsg"></small></label>' +
         '<label class="field"><span>Pautan demo / cuba percuma <span class="hint">untuk game/app: versi percubaan yang boleh dimainkan · https://</span></span>' +
-          '<input class="me-demo" type="url" inputmode="url" placeholder="https://demo-anda.netlify.app"></label>' +
+          '<input class="me-demo" type="url" inputmode="url" placeholder="https://"></label>' +
       "</div>";
     const gal = box.querySelector(".me-gallery"), file = box.querySelector(".me-file"), video = box.querySelector(".me-video"), demo = box.querySelector(".me-demo"), vmsg = box.querySelector(".me-vmsg");
 

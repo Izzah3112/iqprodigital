@@ -121,7 +121,8 @@ begin
   delete from bundle_items where bundle_id = p.id;
   delete from products where id = p.id;
   return jsonb_build_object('ok', true, 'mode', 'deleted', 'message', 'Produk dipadam.',
-    'files', jsonb_build_object('file', p.file_path, 'image', p.image_path, 'gallery', coalesce(to_jsonb(p)->'gallery', '[]'::jsonb)));
+    'files', jsonb_build_object('file', p.file_path, 'image', p.image_path, 'gallery', coalesce(to_jsonb(p)->'gallery', '[]'::jsonb),
+      'extra', coalesce((select jsonb_agg(e->>'path') from jsonb_array_elements(coalesce(to_jsonb(p)->'extra_files', '[]'::jsonb)) e), '[]'::jsonb)));
 end $$;
 revoke all on function public.iq_remove_product(uuid, text) from public, anon, authenticated;
 
@@ -966,7 +967,7 @@ begin
     hist := hist or exists (select 1 from affiliate_payouts where affiliate_id = p_id) or exists (select 1 from orders where affiliate_id = p_id);
     if hist then
       perform admin_affiliate_action(p_id, 'suspend', why);
-      return jsonb_build_object('ok', true, 'mode', 'suspended', 'message', nm || ' digantung. Rekod komisen & bayaran disimpan untuk audit, jadi akaun tidak dipadam sepenuhnya.');
+      return jsonb_build_object('ok', true, 'mode', 'removed', 'message', nm || ' dibuang. Rekod komisen & bayaran disimpan untuk audit, dan kod referral tidak boleh digunakan lagi.');
     end if;
     update affiliates set invited_by = null where invited_by = p_id;
     delete from affiliates where id = p_id;
@@ -1124,3 +1125,151 @@ begin
   return jsonb_build_object('ok', true, 'message', 'Disimpan.');
 end $$;
 grant execute on function public.admin_finance_save(text, int, int, text, int) to authenticated;
+
+-- =====================================================================
+-- 21. Fail produk berbilang (bundle) — fail utama + sehingga 4 fail tambahan (jumlah 5)
+--     products.file_path / file_name kekal sebagai fail utama (pesanan lama tidak terjejas).
+--     products.extra_files = [{"path": "...", "name": "..."}, ...] (maks 4)
+-- =====================================================================
+alter table public.products add column if not exists extra_files jsonb not null default '[]'::jsonb;
+alter table public.products drop constraint if exists products_extra_files_max;
+alter table public.products add constraint products_extra_files_max
+  check (jsonb_typeof(extra_files) = 'array' and jsonb_array_length(extra_files) <= 4);
+
+-- Seller kemas kini fail tambahan produk sendiri. Perubahan fail = semakan semula admin.
+create or replace function public.seller_set_extra_files(p_id uuid, p_files jsonb) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare s sellers; ex products; v jsonb := '[]'::jsonb; e jsonb; v_path text; v_name text; removed jsonb; review boolean := false;
+begin
+  select * into s from sellers where user_id = auth.uid() and status = 'active';
+  if not found then raise exception 'Akaun seller anda belum aktif.'; end if;
+  select * into ex from products where id = p_id and seller_id = s.id;
+  if not found then raise exception 'Produk tidak ditemui.'; end if;
+  if ex.kind = 'download' then
+    if p_files is not null and jsonb_typeof(p_files) <> 'array' then raise exception 'Senarai fail tidak sah.'; end if;
+    if jsonb_array_length(coalesce(p_files, '[]'::jsonb)) > 4 then raise exception 'Maksimum 5 fail bagi setiap produk (1 fail utama + 4 fail tambahan).'; end if;
+    for e in select * from jsonb_array_elements(coalesce(p_files, '[]'::jsonb)) loop
+      v_path := e->>'path'; v_name := left(trim(coalesce(e->>'name', '')), 160);
+      if v_path is null or v_path not like 'sellers/' || auth.uid() || '/%' then raise exception 'Laluan fail tidak sah.'; end if;
+      if v_name = '' then v_name := regexp_replace(v_path, '^.*/', ''); end if;
+      v := v || jsonb_build_array(jsonb_build_object('path', v_path, 'name', v_name));
+    end loop;
+  end if;
+  select coalesce(jsonb_agg(o->>'path'), '[]'::jsonb) into removed from jsonb_array_elements(ex.extra_files) o
+    where not exists (select 1 from jsonb_array_elements(v) n where n->>'path' = o->>'path');
+  if v = ex.extra_files then
+    return jsonb_build_object('ok', true, 'changed', false, 'review', false, 'removed', '[]'::jsonb);
+  end if;
+  review := ex.review_status = 'approved';
+  update products set extra_files = v,
+    active = case when review then false else active end,
+    review_status = case when review then 'pending' else review_status end,
+    review_note = case when review then null else review_note end
+  where id = ex.id;
+  return jsonb_build_object('ok', true, 'changed', true, 'review', review, 'removed', removed,
+    'message', case when review then 'Fail produk dikemas kini dan dihantar untuk semakan. Produk disembunyikan sementara sehingga diluluskan.'
+                    else 'Fail produk dikemas kini.' end);
+end $$;
+grant execute on function public.seller_set_extra_files(uuid, jsonb) to authenticated;
+
+
+-- =====================================================================
+-- 22. Sejarah KPI & keuntungan affiliate — 12 bulan (bulan ini + 11 bulan lepas, waktu Malaysia)
+--     Keuntungan bulanan = komisen jualan (pesanan dibayar dalam bulan itu & tidak di-refund)
+--                        + bonus KPI yang telah diluluskan admin. (Sama asas dengan kiraan jualan KPI.)
+-- =====================================================================
+create or replace function public.my_kpi_history() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare a affiliates; cur text := to_char(now() at time zone 'Asia/Kuala_Lumpur', 'YYYY-MM');
+  m date; per text; t0 timestamptz; t1 timestamptz; k jsonb; com int; b affiliate_bonuses; bpaid boolean;
+  st text; bonus int; rows jsonb := '[]'::jsonb; first_m date; i int;
+begin
+  select * into a from affiliates where user_id = auth.uid();
+  if not found then raise exception 'Akaun affiliate tidak ditemui.'; end if;
+  first_m := date_trunc('month', coalesce(a.created_at, now()) at time zone 'Asia/Kuala_Lumpur')::date;
+  for i in 0..11 loop
+    m := (date_trunc('month', now() at time zone 'Asia/Kuala_Lumpur') - make_interval(months => i))::date;
+    exit when m < first_m;
+    per := to_char(m, 'YYYY-MM');
+    t0 := m::timestamp at time zone 'Asia/Kuala_Lumpur';
+    t1 := (m + interval '1 month')::timestamp at time zone 'Asia/Kuala_Lumpur';
+    k := aff_kpi(a.id, per);
+    select coalesce(sum(c.amount_sen), 0) into com from commissions c join orders o on o.id = c.order_id
+     where c.affiliate_id = a.id and not c.is_adjustment and c.status <> 'cancelled' and o.status = 'paid' and o.paid_at >= t0 and o.paid_at < t1;
+    select * into b from affiliate_bonuses where affiliate_id = a.id and period = per and status = 'approved';
+    bonus := 0;
+    if found then
+      select exists (select 1 from commissions where id = b.commission_id and (status = 'paid' or payout_id is not null)) into bpaid;
+      st := case when bpaid then 'paid' else 'approved' end; bonus := b.amount_sen;
+    elsif per = cur then st := 'running';
+    elsif (k->>'bonus_sen')::int > 0 then st := 'pending';
+    else st := 'none'; end if;
+    rows := rows || jsonb_build_array(jsonb_build_object(
+      'period', per, 'sales_sen', (k->>'total_sen')::int, 'pct', case when found then b.pct else (k->>'pct')::int end,
+      'commission_sen', com, 'bonus_sen', bonus, 'bonus_est_sen', (k->>'bonus_sen')::int,
+      'earn_sen', com + bonus, 'status', st));
+  end loop;
+  return jsonb_build_object('months', rows,
+    'total_earn_sen', coalesce((select sum((r->>'earn_sen')::int) from jsonb_array_elements(rows) r), 0),
+    'total_sales_sen', coalesce((select sum((r->>'sales_sen')::int) from jsonb_array_elements(rows) r), 0));
+end $$;
+grant execute on function public.my_kpi_history() to authenticated;
+
+-- =====================================================================
+-- 23. Gambar banner kedai seller (pilihan — tanpa semakan admin; admin boleh buang jika tidak sesuai)
+--     Disimpan dalam bucket awam product-images di folder sellers/<user_id>/...
+--     Jika tiada gambar, warna kedai (banner_color) digunakan seperti biasa.
+-- =====================================================================
+alter table public.sellers add column if not exists banner_path text;
+
+create or replace function public.seller_public(s sellers) returns jsonb language sql stable as $$
+  select jsonb_build_object('id', s.id, 'seller_code', s.seller_code, 'status', s.status, 'store_name', s.store_name, 'about', s.about,
+    'seller_type', s.seller_type, 'full_name', s.full_name, 'id_last4', right(regexp_replace(s.id_no, '\W', '', 'g'), 4), 'ssm_no', s.ssm_no,
+    'email', s.email, 'phone', s.phone, 'address', s.address, 'bank_name', s.bank_name, 'bank_account_name', s.bank_account_name,
+    'bank_account_last4', right(s.bank_account_no, 4), 'bank_verified', s.bank_verified, 'suspended_reason', s.suspended_reason,
+    'agreement', s.agreement - 'ip', 'created_at', s.created_at, 'approved_at', s.approved_at,
+    'documents', coalesce((select jsonb_agg(d - 'path') from jsonb_array_elements(s.documents) d), '[]'), 'info_request', s.info_request,
+    'store_slug', s.store_slug, 'logo_path', s.logo_path, 'banner_color', s.banner_color, 'banner_path', s.banner_path, 'featured', s.featured);
+$$;
+
+
+create or replace function public.public_store(p_slug text) returns jsonb language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(
+    'store', jsonb_build_object('store_name', s.store_name, 'store_slug', s.store_slug, 'tagline', coalesce(s.tagline, ''), 'about', s.about,
+      'banner_color', s.banner_color, 'banner_path', s.banner_path, 'logo_path', s.logo_path, 'socials', s.socials, 'seller_code', s.seller_code,
+      'featured', s.featured, 'since', s.approved_at, 'seller_type', s.seller_type, 'ssm_no', s.ssm_no, 'address', s.address,
+      'units_sold', (select count(*) from seller_earnings e where e.seller_id = s.id and e.status <> 'cancelled' and not e.is_adjustment)),
+    'products', coalesce((select jsonb_agg((to_jsonb(p) - 'file_path' - 'app_url') || jsonb_build_object('sold',
+                            (select count(*) from seller_earnings e where e.product_id = p.id and e.status <> 'cancelled' and not e.is_adjustment))
+                          order by p.created_at desc) from products p
+                          where p.seller_id = s.id and p.active and p.review_status = 'approved'), '[]'))
+  from sellers s where (s.store_slug = p_slug or p_slug = any(s.old_slugs)) and s.status = 'active'
+  order by (s.store_slug = p_slug) desc limit 1;
+$$;
+
+-- Seller tetapkan / buang gambar banner sendiri (p_path null = buang). Pulangkan laluan lama untuk dipadam dari storage.
+create or replace function public.seller_set_banner(p_path text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare s sellers; old text;
+begin
+  select * into s from sellers where user_id = auth.uid() and status = 'active';
+  if not found then raise exception 'Akaun seller anda belum aktif.'; end if;
+  if p_path is not null and p_path not like 'sellers/' || auth.uid() || '/%' then raise exception 'Laluan gambar tidak sah.'; end if;
+  old := s.banner_path;
+  update sellers set banner_path = nullif(p_path, '') where id = s.id;
+  return jsonb_build_object('ok', true, 'banner_path', nullif(p_path, ''), 'old', case when old is distinct from nullif(p_path, '') then old end,
+    'message', case when nullif(p_path, '') is null then 'Gambar banner dibuang. Warna kedai digunakan.' else 'Gambar banner dikemas kini.' end);
+end $$;
+grant execute on function public.seller_set_banner(text) to authenticated;
+
+-- Admin buang gambar banner seller yang tidak sesuai
+create or replace function public.admin_seller_clear_banner(p_id uuid) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare old text;
+begin
+  perform iq_need_admin();
+  select banner_path into old from sellers where id = p_id;
+  update sellers set banner_path = null where id = p_id;
+  return jsonb_build_object('ok', true, 'old', old, 'message', 'Gambar banner seller dibuang.');
+end $$;
+grant execute on function public.admin_seller_clear_banner(uuid) to authenticated;

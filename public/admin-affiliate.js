@@ -1,6 +1,6 @@
 // IQ Pro Digital — panel admin: semak detail affiliate (bergantung pada admin.js)
 (() => {
-  const ASTAT = { pending: "Menunggu", active: "Aktif", suspended: "Digantung", rejected: "Ditolak" };
+  const ASTAT = { pending: "Menunggu", active: "Aktif", suspended: "Dibuang", rejected: "Ditolak" };
   const CST = { pending: "Pending", approved: "Diluluskan", paid: "Dibayar", cancelled: "Dibatalkan" };
   const row = (k, v, wide) => `<div${wide ? ' class="wide"' : ""}><span>${k}</span><b>${v}</b></div>`;
   const D = iso => (iso ? DATE.format(new Date(iso)) : "—");
@@ -49,7 +49,7 @@
     const fbHtml = (a.feedback || []).length ? `<section class="fb-thread"><h3>Maklum balas & sejarah dokumen</h3>${a.feedback.slice().reverse().map(f => `<div class="fb-msg ${f.by}"><div class="fb-top"><b>${FBK[f.kind] || f.kind}</b><time>${D(f.at)}</time></div>${(f.items || []).length ? `<ul>${f.items.map(i => `<li>${esc(i)}</li>`).join("")}</ul>` : ""}${f.message ? `<p>${esc(f.message)}</p>` : ""}</div>`).join("")}</section>` : "";
     const scanOn = a.bank_doc_path && !a.bank_verified && window.IQBankScan;
     $("#adBody").innerHTML = ckHtml + (scanOn ? `<div id="bscanBoxA">${IQBankScan.html(null)}</div>` : "") + fbHtml + `
-      ${a.suspended_reason ? `<div class="warn-box"><b>Digantung:</b> ${esc(a.suspended_reason)}</div>` : ""}
+      ${a.suspended_reason ? `<div class="warn-box"><b>Dibuang:</b> ${esc(a.suspended_reason)}</div>` : ""}
       ${flags.length ? `<div class="warn-box">⚠ ${flags.map(esc).join(" · ")}</div>` : ""}
       <div class="sd-grid">
         <section><h3>Profil</h3><div class="detail-grid sd2">${row("Nama penuh", esc(a.full_name))}${row("Status", `<span class="pill ${a.status}">${ASTAT[a.status]}</span>`)}
@@ -85,8 +85,8 @@
     const lockBtn = (act, label, cls = "") => ck.complete ? btn(act, label, cls) : `<button class="btn-sm ${cls} is-locked" type="button" data-ad="${act}" data-locked="1" title="Dokumen belum lengkap">🔒 ${label}</button>`;
     $("#adActions").innerHTML = a.status === "pending"
       ? btn("reject", "Tolak / minta lengkapkan", "danger") + (a.bank_verified ? "" : lockBtn("verify_bank", "Sahkan bank")) + (ck.complete ? '<button class="button primary" type="button" data-ad="approve">Luluskan affiliate</button>' : '<button class="button primary is-locked" type="button" data-ad="approve" data-locked="1" title="Dokumen belum lengkap">🔒 Luluskan affiliate</button>')
-      : a.status === "active" ? (a.bank_verified ? "" : btn("bank_reject", "📝 Maklum balas dokumen") + lockBtn("verify_bank", "✓ Sahkan bank")) + btn("suspend", "Gantung", "danger") + close
-      : a.status === "suspended" ? btn("reactivate", "Aktifkan semula") + close : close;
+      : a.status === "active" ? (a.bank_verified ? "" : btn("bank_reject", "📝 Maklum balas dokumen") + lockBtn("verify_bank", "✓ Sahkan bank")) + close
+      : a.status === "suspended" ? btn("reactivate", "Pulihkan affiliate") + close : close;
     if (scanOn) runAffScan(a);
   }
   async function runAffScan(a) {
@@ -111,7 +111,7 @@
       const pr = BD.confirmBox("Penjemput untuk " + a.full_name, `<label class="field"><span>Kod affiliate penjemput <span class="hint">kosongkan untuk buang rekod</span></span><input id="setInvCode" value="${esc(code)}" maxlength="20" style="text-transform:uppercase" placeholder="cth: IQ5566"></label>`, "Simpan", false);
       const inp = $("#setInvCode"); if (inp) { inp.addEventListener("input", () => (code = inp.value)); inp.focus(); }
       if (!(await pr)) return;
-      try { const r = await arpc("admin_affiliate_set_inviter", { p_id: a.id, p_code: code.trim() }); toast(r.message, "good"); await loaders.affiliates?.(); window.openAffDetail(a.id); }
+      try { const r = await arpc("admin_affiliate_set_inviter", { p_id: a.id, p_code: code.trim() }); toast(r.message, "good"); if ($("#affDetail").open) $("#affDetail").close(); await loaders.affiliates?.(); }
       catch (err) { fail(err); }
       return;
     }
@@ -172,7 +172,7 @@
         const r = await arpc("admin_affiliate_feedback", { p_id: a.id, p_kind: k, p_items: items, p_message: msg });
         let note = "";
         if (f.mail.checked) { try { const m = await BD.api("affiliate-notify", { affiliate_id: a.id }); note = m.sent ? " E-mel dihantar." : " (E-mel belum dihantar — tetapan Resend belum lengkap.)"; } catch (err) { note = " (E-mel gagal: " + err.message + ")"; } }
-        toast(r.message + note, "good"); d.close(); loaders.affiliates(); openAffDetail(a.id);
+        toast(r.message + note, "good"); d.close(); if ($("#affDetail").open) $("#affDetail").close(); loaders.affiliates(); // kembali ke senarai affiliate
       } catch (err) { fail(err); $("#fbSend").disabled = false; }
     };
     sync(); d.showModal();
@@ -193,13 +193,13 @@
     if (act === "bank_reject" || act === "reject") { openFeedback(a, "request"); return; }
     if (act === "verify_bank") {
       if (!a.bank_doc_path && !(await BD.confirmBox("Sahkan tanpa penyata?", "<p style='margin:0'>Affiliate ini belum memuat naik penyata bank. Sahkan hanya jika anda sudah semak akaun ini dengan cara lain.</p>", "Sahkan juga", false))) return;
-      try { const r = await arpc("admin_affiliate_bank", { p_id: a.id, p_action: "verify" }); toast(r.message, "good"); loaders.affiliates(); openAffDetail(a.id); } catch (err) { fail(err); }
+      try { const r = await arpc("admin_affiliate_bank", { p_id: a.id, p_action: "verify" }); toast(r.message, "good"); $("#affDetail").close(); loaders.affiliates(); } catch (err) { fail(err); }
       return;
     }
     b.disabled = true;
     try {
       const r = await arpc("admin_affiliate_action", { p_id: a.id, p_action: act, p_reason: null }); toast(r.message, "good"); loaders.affiliates();
-      if (act === "verify_bank") openAffDetail(a.id); else $("#affDetail").close();
+      $("#affDetail").close(); // kembali ke senarai
     } catch (err) { fail(err); b.disabled = false; }
   });
 })();

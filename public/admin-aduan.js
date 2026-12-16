@@ -109,7 +109,7 @@
     const act = a.dataset.cpact, note = $("#cpaNote").value.trim();
     if (act === "close" && !(await confirmBox("Tutup aduan ini? Pelanggan tidak boleh membalas lagi (mereka boleh buat aduan baharu).", "Tutup aduan"))) return;
     a.disabled = true;
-    try { const r = await arpc("admin_complaint_action", { p_id: openId, p_action: act, p_note: note || null }); toast(r.message, "good"); await loaders.complaints(); }
+    try { const r = await arpc("admin_complaint_action", { p_id: openId, p_action: act, p_note: note || null }); toast(r.message, "good"); $("#cpAdmin").close(); openId = null; await loaders.complaints(); }
     catch (err) { toast(err.message, "bad"); a.disabled = false; }
   });
 

@@ -328,3 +328,23 @@ dialog.sheet .check,.panel .check{color:inherit}
 .fin-table td.num{text-align:right;white-space:nowrap}.fin-table tr.sec td{padding-top:14px;border-bottom:0;color:#5a3fd8}.fin-table tr.out td.num{color:#b3285e}
 .fin-table tr.tot td{border-top:2px solid #e6e1f5}.fin-table tr.net td{background:#effaf4;border-bottom:0}.fin-table tr.net td.num{color:#1f7a57;font-size:16px}.fin-table tr.bad td{background:#fff4f7}
 @media(max-width:1000px){.fin-grid{grid-template-columns:1fr}.fin-kpis{grid-template-columns:repeat(2,1fr)}}
+/* Telefon: butang tab (seg) boleh diseret ke tepi, tidak melimpah skrin */
+@media(max-width:760px){
+  .admin-head .toolbar{max-width:100%;min-width:0;flex-wrap:wrap}
+  .seg{max-width:100%;overflow-x:auto;flex-wrap:nowrap;-webkit-overflow-scrolling:touch;scrollbar-width:none}
+  .seg::-webkit-scrollbar{display:none}
+  .seg button{flex:0 0 auto;white-space:nowrap}
+}
+/* Fail produk berbilang (maks 5) — dalam kotak fail yang sama */
+.upload .stack{flex:1;min-width:0}
+.xf{margin-top:4px}
+.xf-list{list-style:none;margin:0 0 8px;padding:0;display:grid;gap:6px}
+.xf-list li{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:10px;background:var(--panel-2);font-size:13px}
+.xf-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.xf-meta{font-size:11.5px;color:var(--muted);white-space:nowrap}
+.xf-x{border:0;background:none;color:var(--muted);cursor:pointer;font-size:14px;padding:2px 6px;border-radius:6px}
+.xf-x:hover{color:#e5484d;background:rgba(229,72,77,.1)}
+.xf-add{align-self:flex-start;border:1px solid var(--line-2);background:none;color:var(--ink);border-radius:9px;padding:7px 12px;font-size:13px;font-weight:600;cursor:pointer}
+.xf-add:disabled{opacity:.5;cursor:not-allowed}
+.xf-err{margin:6px 0 0;font-size:12.5px;color:#e5484d}
+.sd-banner{display:block;width:100%;max-width:360px;aspect-ratio:4/1;object-fit:cover;border-radius:10px;margin-bottom:6px;border:1px solid var(--line-2)}

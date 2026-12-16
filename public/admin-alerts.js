@@ -36,10 +36,10 @@
     const b = $("#alertBanner"), T = tasks || [];
     if ((T.length || n) && !bannerClosed) {
       const tc = {}; T.forEach(t => (tc[t.view] = (tc[t.view] || 0) + 1));
-      const VN = { affiliates: "affiliate", sellers: "seller/produk", complaints: "aduan", reviews: "ulasan" };
+      const VN = { affiliates: "affiliate", sellers: "seller/produk", complaints: "aduan", reviews: "ulasan", activity: "seller tidak aktif" };
       b.hidden = false; b.classList.toggle("has-tasks", !!T.length);
       b.innerHTML = `<span class="ab-ic">${T.length ? "📋" : "🔔"}</span><span>` +
-        (T.length ? `<b>${T.length} tugasan belum selesai</b>: ${Object.keys(tc).map(k => tc[k] + " " + VN[k]).join(", ")}.` : "") +
+        (T.length ? `<b>${T.length} tugasan belum selesai</b>: ${Object.keys(tc).map(k => tc[k] + " " + (VN[k] || k)).join(", ")}.` : "") +
         (n ? `${T.length ? "<br>" : ""}<small>${n} aktiviti baru sejak anda semak kali terakhir.</small>` : "") +
         `</span><button class="btn-sm solid" type="button" id="abOpen">${T.length ? "Lihat tugasan" : "Lihat"}</button><button class="ab-x" type="button" id="abClose" aria-label="Tutup">✕</button>`;
     } else b.hidden = true;

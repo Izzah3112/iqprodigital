@@ -155,7 +155,7 @@
       <section><h3>Dokumen (${docs.length})${need.length ? ` <span class="flag">tiada: ${need.map(t => ({ ic: "IC", bank: "penyata bank", ssm: "SSM" })[t]).join(", ")}</span>` : ""}</h3>
         <div class="sd-docs">${docs.map((d, i) => `<button type="button" class="sd-doc" data-doc="${i}"><b>${esc(d.label)}</b><small>${esc(d.name)} · ${d.uploaded_at ? DATE.format(new Date(d.uploaded_at)) : ""}</small></button>`).join("") || '<p class="muted">Tiada dokumen.</p>'}</div>
         <div class="sd-viewer" id="sdViewer" hidden></div></section>
-      ${s.status === "active" ? `<section><h3>Kedai & komisen</h3><div class="detail-grid">${sdRow("Halaman kedai", s.store_slug ? `<a href="kedai.html?s=${encodeURIComponent(s.store_slug)}">kedai.html?s=${esc(s.store_slug)}</a>` : "—")}${sdRow("Lencana", s.featured ? "⭐ Seller Pilihan" : "Tiada")}${sdRow("Komisen sekarang", s.rate ? s.rate.pct + "%" + (s.rate.kind === "intro" ? " · pengenalan hingga " + DATE.format(new Date(s.rate.intro_until)) : " · jualan bulan lepas " + rm(s.rate.last_month_sen)) : "—")}</div>
+      ${s.status === "active" ? `<section><h3>Kedai & komisen</h3><div class="detail-grid">${sdRow("Halaman kedai", s.store_slug ? `<a href="kedai.html?s=${encodeURIComponent(s.store_slug)}">kedai.html?s=${esc(s.store_slug)}</a>` : "—")}${sdRow("Lencana", s.featured ? "⭐ Seller Pilihan" : "Tiada")}${sdRow("Gambar banner", s.banner_path ? `<img class="sd-banner" src="${esc(BD.imageUrl(s.banner_path))}" alt="Banner kedai"><button class="link-btn danger" type="button" data-sd-banner-rm>Buang banner (tidak sesuai)</button>` : "Tiada · guna warna kedai", true)}${sdRow("Komisen sekarang", s.rate ? s.rate.pct + "%" + (s.rate.kind === "intro" ? " · pengenalan hingga " + DATE.format(new Date(s.rate.intro_until)) : " · jualan bulan lepas " + rm(s.rate.last_month_sen)) : "—")}</div>
         <p class="hint" style="margin:8px 0 0">Cadangan lencana Seller Pilihan: ≥ 20 unit terjual, tiada aduan cetak rompak, kadar refund bawah 5%, produk lengkap & kemas.</p></section>` : ""}
       ${s.status !== "pending" ? `<section><h3>Prestasi</h3><div class="detail-grid">${sdRow("Produk live", s.products_live)}${sdRow("Menunggu semakan", s.products_review)}${sdRow("Unit terjual", s.units)}${sdRow("Jualan", rm(s.gross_sen))}${sdRow("Bahagian platform", rm(s.platform_sen))}${sdRow("Hak dibayar", rm(s.paid_sen))}</div></section>` : ""}
       ${histBox}
@@ -195,7 +195,7 @@
       if (act === "reject" && !note) return toast("Tulis sebab permohonan ditolak.", "bad");
       if (act === "approve" && !confirmBox("Tukar nama kedai kepada \"" + s.rename_request.name + "\"?")) return;
       rn.disabled = true;
-      try { const r = await arpc("admin_seller_action", { p_id: s.id, p_action: act + "_rename", p_reason: note }); toast(r.message, "good"); await loaders.sellers(); openSeller(s.id); }
+      try { const r = await arpc("admin_seller_action", { p_id: s.id, p_action: act + "_rename", p_reason: note }); toast(r.message, "good"); $("#selDetail").close(); await loaders.sellers(); }
       catch (err) { fail(err); rn.disabled = false; }
       return;
     }
@@ -209,6 +209,16 @@
     const url = data.signedUrl, isPdf = /\.pdf$/i.test(d.name) || /^data:application\/pdf/.test(url);
     v.innerHTML = (isPdf ? `<iframe src="${esc(url)}" title="${esc(d.name)}"></iframe>` : `<img src="${esc(url)}" alt="${esc(d.label)}">`) +
       `<div class="toolbar" style="margin-top:8px"><span class="hint">${esc(d.name)} · pautan sah 5 minit</span>${/^https?:/.test(url) ? `<a class="btn-sm" href="${esc(url)}" target="_blank" rel="noopener">Buka saiz penuh ↗</a>` : ""}</div>`;
+  });
+  // Admin buang gambar banner seller yang tidak sesuai
+  $("#selDetail").addEventListener("click", async e => {
+    if (!e.target.closest("[data-sd-banner-rm]") || !sdSeller) return;
+    if (!(await BD.confirmBox("Buang gambar banner?", "<p style='margin:0'>Halaman kedai " + esc(sdSeller.store_name) + " akan kembali guna warna kedai. Seller boleh muat naik gambar lain.</p>", "Buang banner"))) return;
+    try {
+      const r = await arpc("admin_seller_clear_banner", { p_id: sdSeller.id });
+      if (r.old) { try { await sb.storage.from("product-images").remove([r.old]); } catch {} }
+      toast(r.message, "good"); $("#selDetail").close(); await loaders.sellers();
+    } catch (err) { fail(err); }
   });
   $("#sdActions").addEventListener("click", async e => {
     if (e.target.closest("[data-close-sd]")) return $("#selDetail").close();
@@ -228,14 +238,13 @@
     b.disabled = true;
     try { const r = await arpc("admin_seller_action", { p_id: s.id, p_action: act, p_reason: null }); toast(r.message, "good");
       if (act === "approve") BD.api("welcome-email", { kind: "seller_approved", seller_id: s.id }).then(m => m.sent && toast("E-mel tahniah dihantar kepada seller.", "good")).catch(() => {});
-      await loaders.sellers();
-      if (["verify_bank", "feature", "unfeature"].includes(act)) openSeller(s.id); else $("#selDetail").close(); }
+      $("#selDetail").close(); await loaders.sellers(); } // kembali ke senarai
     catch (err) { fail(err); b.disabled = false; }
   });
   $("#sdReqCancel").addEventListener("click", () => { $("#sdReqBox").hidden = true; $("#sdActions").hidden = false; });
   $("#sdReqSend").addEventListener("click", async () => {
     const note = $("#sdReqNote").value.trim(); if (!note) return toast("Tulis apa yang diperlukan.", "bad");
-    try { const r = await arpc("admin_seller_action", { p_id: sdSeller.id, p_action: "request_info", p_reason: note }); toast(r.message, "good"); await loaders.sellers(); openSeller(sdSeller.id); }
+    try { const r = await arpc("admin_seller_action", { p_id: sdSeller.id, p_action: "request_info", p_reason: note }); toast(r.message, "good"); $("#selDetail").close(); await loaders.sellers(); }
     catch (err) { fail(err); }
   });
 
@@ -287,7 +296,7 @@
         const r = await arpc("admin_seller_feedback", { p_id: s.id, p_kind: k, p_items: items, p_message: msg });
         let note = "";
         if (f.mail.checked) { try { const m = await BD.api("seller-notify", { seller_id: s.id }); note = m.sent ? " E-mel dihantar." : " (E-mel belum dihantar — tetapan Resend belum lengkap.)"; } catch (err) { note = " (E-mel gagal: " + err.message + ")"; } }
-        toast(r.message + note, "good"); d.close(); await loaders.sellers(); openSeller(s.id);
+        toast(r.message + note, "good"); d.close(); if ($("#selDetail").open) $("#selDetail").close(); await loaders.sellers(); // kembali ke senarai seller
       } catch (err) { fail(err); $("#sfbSend").disabled = false; }
     };
     sync(); d.showModal();
@@ -345,7 +354,8 @@
       p.demo_url ? `<a class="btn-sm" href="${esc(p.demo_url)}" target="_blank" rel="noopener">🎮 Demo ↗</a>` : ""].filter(Boolean).join("");
     $("#revBody").innerHTML = IQScreen.panel(revScan) +
       `<div class="rev-access"><b>Bahan jualan seller</b><div class="rev-links">
-        ${p.kind === "download" && p.file_path ? `<button class="btn-sm solid" type="button" data-rev-file>📄 Buka fail produk${p.file_name ? " (" + esc(p.file_name) + ")" : ""}</button>` : p.kind === "download" ? '<span class="danger">Tiada fail dimuat naik</span>' : ""}
+        ${p.kind === "download" && p.file_path ? `<button class="btn-sm solid" type="button" data-rev-file>📄 Buka fail ${(p.extra_files || []).length ? "1" : "produk"}${p.file_name ? " (" + esc(p.file_name) + ")" : ""}</button>` : p.kind === "download" ? '<span class="danger">Tiada fail dimuat naik</span>' : ""}
+        ${p.kind === "download" ? (p.extra_files || []).map((f, i) => `<button class="btn-sm solid" type="button" data-rev-xf="${i}">📄 Buka fail ${i + 2} (${esc(f.name || "")})</button>`).join("") : ""}
         ${p.kind === "license" && p.app_url ? `<a class="btn-sm solid" href="${esc(p.app_url)}" target="_blank" rel="noopener">🔗 Buka pautan app ↗</a>` : ""}
         ${mediaLinks || '<span class="hint">Tiada galeri / video / demo.</span>'}
         ${revScan.flags.length ? '<button class="btn-sm" type="button" data-rev-note>✍ Isi nota pembetulan automatik</button>' : ""}</div></div>` +
@@ -354,7 +364,7 @@
         <div><p style="margin:0 0 10px">${esc(p.description)}</p><div class="rev-links">
           ${!rImg ? '<span class="hint">Tiada gambar — ikon & warna akan dipaparkan.</span>' : ""}</div></div></div>
       <div class="detail-grid">${[["Seller", p.seller_name], ["Jenis", KIND[p.kind]], ["Kategori", p.category], ["Harga", rm(p.price_sen)], ["Bahagian platform " + cpct + "% (kadar seller sekarang)", rm(plat)], ["Affiliate", p.aff_open ? p.aff_rate_pct + "%" : "Tutup"],
-        [p.kind === "license" ? "Pautan" : "Fail", p.kind === "license" ? p.app_url : p.file_name], ["Terma lesen", p.licence_note || "—"], ["Dihantar", DATE.format(new Date(p.created_at))]]
+        [p.kind === "license" ? "Pautan" : "Fail", p.kind === "license" ? p.app_url : (p.extra_files || []).length ? ((p.extra_files.length + 1) + " fail: " + [p.file_name, ...p.extra_files.map(f => f.name)].join(", ")) : p.file_name], ["Terma lesen", p.licence_note || "—"], ["Dihantar", DATE.format(new Date(p.created_at))]]
         .map(([k, v]) => `<div><span>${k}</span><b>${esc(v || "—")}</b></div>`).join("")}</div>
       <p class="hint" style="margin:0">Semak: fail / pautan boleh dibuka, isi sepadan dengan penerangan, tiada bahan cetak rompak, harga munasabah, sesuai untuk umur sasaran.</p>`;
     $("#revForm").note.value = p.review_note || "";
@@ -363,9 +373,11 @@
   }
   $("#revBody").addEventListener("click", async e => {
     if (e.target.closest("[data-rev-note]") && revScan) { $("#revForm").note.value = IQScreen.note(revScan); $("#revForm").note.focus(); return; }
-    if (!e.target.closest("[data-rev-file]") || !revP) return;
+    const xb = e.target.closest("[data-rev-xf]");
+    if ((!e.target.closest("[data-rev-file]") && !xb) || !revP) return;
+    const path = xb ? (revP.extra_files || [])[+xb.dataset.revXf]?.path : revP.file_path;
     try {
-      const { data, error } = await sb.storage.from("product-files").createSignedUrl(revP.file_path, 300);
+      const { data, error } = await sb.storage.from("product-files").createSignedUrl(path, 300);
       if (error || !data?.signedUrl) throw new Error(error?.message || "x");
       window.open(data.signedUrl, "_blank", "noopener");
     } catch { toast(ready && !/demo/.test(BD.C.supabaseUrl || "") ? "Fail tidak dapat dibuka. Semak fail wujud dalam storan." : "Mod demo: fail sebenar dibuka di sini selepas Supabase disambungkan.", "info"); }

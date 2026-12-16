@@ -207,7 +207,7 @@
       </div>
 
       <div data-aff-panel="list">
-        <div class="toolbar" style="margin-bottom:12px"><input id="affSearch" placeholder="Nama / kod / e-mel…" aria-label="Cari affiliate"><select id="affStatus" aria-label="Status affiliate"><option value="">Semua status</option><option value="pending">Menunggu kelulusan</option><option value="active">Aktif</option><option value="suspended">Digantung</option><option value="rejected">Ditolak</option><option value="invited">Affiliate jemputan</option></select></div>
+        <div class="toolbar" style="margin-bottom:12px"><input id="affSearch" placeholder="Nama / kod / e-mel…" aria-label="Cari affiliate"><select id="affStatus" aria-label="Status affiliate"><option value="">Semua status</option><option value="pending">Menunggu kelulusan</option><option value="active">Aktif</option><option value="suspended">Dibuang</option><option value="rejected">Ditolak</option><option value="invited">Affiliate jemputan</option></select></div>
         <div class="table-wrap"><table class="atable"><thead><tr><th>Affiliate</th><th>Kod</th><th>Status</th><th>Bank</th><th class="num">Klik</th><th class="num">Pesanan</th><th class="num">Jualan</th><th class="num">Komisen</th><th></th></tr></thead><tbody id="affRows"></tbody></table></div>
       </div>
 
@@ -380,21 +380,21 @@
         <label class="field"><span>Promosi tamat <span class="hint">kosong = tiada had</span></span><input name="sale_ends_at" type="datetime-local"></label>
       </div>
 
-      <div class="field"><span>Gambar produk <span class="hint">JPG/PNG/WebP — jika tiada, ikon di bawah dipaparkan</span></span>
+      <div class="field"><span>Gambar produk <b class="req-star manual" title="Wajib diisi">*</b><span class="hint">JPG/PNG/WebP</span></span>
         <div class="upload"><div class="thumb" id="imgPreview"></div><div class="stack" style="gap:6px"><input type="file" name="image" accept="image/png,image/jpeg,image/webp"><button class="link-btn danger" type="button" id="removeImage" hidden>Buang gambar</button></div></div></div>
 
-      <div class="field" id="fileField"><span>Fail produk <span class="hint">PDF, Word, Excel, ZIP atau HTML — disimpan secara peribadi</span></span>
-        <div class="upload"><div class="stack" style="gap:6px"><input type="file" name="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.zip,.html,.htm"><span class="hint" id="currentFile">Tiada fail lagi</span></div></div></div>
+      <div class="field" id="fileField"><span>Fail produk <span class="hint">PDF, Word, Excel, ZIP atau HTML — sehingga 5 fail, disimpan secara peribadi</span></span>
+        <div class="upload"><div class="stack" style="gap:6px"><input type="file" name="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.zip,.html,.htm"><span class="hint" id="currentFile">Tiada fail lagi</span><div id="extraFiles"></div></div></div></div>
 
-      <label class="field" id="appField"><span>Pautan app / template <span class="hint">pelanggan dapat license key untuk membukanya</span></span><input name="app_url" type="url" placeholder="https://app-anda.netlify.app"></label>
+      <label class="field" id="appField"><span>Pautan app / template <span class="hint">pelanggan dapat license key untuk membukanya</span></span><input name="app_url" type="url" placeholder="https://"></label>
 
       <div id="mediaBox"></div>
 
       <div class="field" id="bundleField"><span>Isi pakej bundle <span class="hint">pilih produk yang termasuk</span></span><div class="bundle-list" id="bundleList"></div></div>
 
       <div class="field"><span>Ikon (jika tiada gambar)</span><div class="icon-pick" id="iconPick"></div></div>
-      <div class="grid3">
-        <label class="field"><span>Warna tema</span><input name="color" type="color" value="#9b7bff" style="height:44px;padding:4px"></label>
+      <div class="grid2">
+        <label class="field" hidden><span>Warna tema</span><input name="color" type="color" value="#9b7bff" style="height:44px;padding:4px"></label>
         <label class="field"><span>Susunan <span class="hint">kecil = di depan</span></span><input name="sort" type="number" value="0"></label>
         <div class="field"><span>Paparan</span><label class="check"><input type="checkbox" name="active" checked> Papar di kedai</label><label class="check"><input type="checkbox" name="featured"> Produk pilihan (di atas)</label></div>
       </div>
@@ -526,6 +526,7 @@
 <script src="lib.js"></script>
 <script src="product-detail.js"></script>
 <script src="media-edit.js"></script>
+<script src="extra-files.js"></script>
 <script src="aduan.js"></script>
 <script src="admin.js"></script>
 <script src="admin-semak.js"></script>

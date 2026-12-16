@@ -18,7 +18,7 @@
 <link rel="stylesheet" href="theme.css">
 <link rel="stylesheet" href="admin.css">
 </head>
-<body>
+<body class="dash">
 <header class="site-header">
 <a class="brand brand-logo" href="index.html"><img src="img/logo.png" alt="IQ Pro Digital" width="360" height="64"></a>
 <nav><a href="index.html#produk">Produk</a><a href="seller.html">Jadi seller</a><a href="affiliate.html">Affiliate</a><a href="index.html#faq">FAQ</a></nav>
@@ -224,6 +224,8 @@
         <label class="field" style="flex:1"><span>Logo kedai <span class="hint">PNG/JPG segi empat, maksimum 2MB</span></span><input type="file" name="logo" accept="image/png,image/jpeg,image/webp"></label>
         <div class="field"><span>Warna kedai</span><div class="swatches" id="swatches"></div></div>
       </div>
+      <div class="field"><span>Gambar banner <span class="hint">pilihan · JPG/PNG/WebP, maksimum 3MB · saiz terbaik 1600 × 400 piksel. Jika tiada, warna kedai digunakan.</span></span>
+        <div class="stack" style="gap:6px"><input type="file" name="banner" accept="image/png,image/jpeg,image/webp"><button class="link-btn danger" type="button" id="removeBanner" hidden>Buang gambar banner</button></div></div>
       <input type="hidden" name="banner_color">
       <label class="field"><span>Tagline <span class="hint">satu ayat pendek, dipaparkan bawah nama kedai</span></span><input name="tagline" maxlength="70" placeholder="cth: Belajar membaca dengan gembira 📚"></label>
       <label class="field"><span>Tentang kedai</span><textarea name="about" maxlength="300" placeholder="Siapa anda, produk apa yang anda hasilkan, dan untuk siapa."></textarea></label>
@@ -285,14 +287,14 @@
         <label class="field"><span>Harga promosi (RM) <span class="hint">pilihan · minimum RM15 · kosong = tiada promosi</span></span><input name="sale_price" type="number" min="15" step="0.01"></label>
         <label class="field"><span>Promosi tamat <span class="hint">kosong = tiada had</span></span><input name="sale_ends_at" type="datetime-local"></label>
       </div>
-      <div class="field" id="fileField"><span>Fail produk <span class="hint">PDF, ZIP, Word, Excel, PowerPoint, EPUB, MP3, MP4, PNG/JPG — maksimum 50MB</span></span>
-        <div class="upload"><div class="stack" style="gap:6px"><input type="file" name="file" accept=".pdf,.zip,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.epub,.mp3,.m4a,.mp4,.png,.jpg,.jpeg,.svg,.html,.htm"><span class="hint" id="currentFile">Tiada fail lagi</span></div></div></div>
-      <label class="field" id="appField" hidden><span>Pautan app / kursus <span class="hint">pelanggan dapat license key untuk membukanya</span></span><input name="app_url" type="url" placeholder="https://app-anda.netlify.app"></label>
-      <div class="field"><span>Gambar produk <span class="hint">pilihan · JPG/PNG/WebP, maksimum 5MB</span></span>
+      <div class="field" id="fileField"><span>Fail produk <span class="hint">PDF, ZIP, Word, Excel, PowerPoint, EPUB, MP3, MP4, PNG/JPG — sehingga 5 fail, maksimum 50MB setiap fail</span></span>
+        <div class="upload"><div class="stack" style="gap:6px"><input type="file" name="file" accept=".pdf,.zip,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.epub,.mp3,.m4a,.mp4,.png,.jpg,.jpeg,.svg,.html,.htm"><span class="hint" id="currentFile">Tiada fail lagi</span><div id="extraFiles"></div></div></div></div>
+      <label class="field" id="appField" hidden><span>Pautan app / kursus <span class="hint">pelanggan dapat license key untuk membukanya</span></span><input name="app_url" type="url" placeholder="https://"></label>
+      <div class="field"><span>Gambar produk <b class="req-star manual" title="Wajib diisi">*</b><span class="hint">JPG/PNG/WebP, maksimum 5MB</span></span>
         <div class="upload"><div class="thumb" id="imgPreview"></div><div class="stack" style="gap:6px"><input type="file" name="image" accept="image/png,image/jpeg,image/webp"><button class="link-btn danger" type="button" id="removeImage" hidden>Buang gambar (guna ikon)</button><span class="hint">Gambar dipaparkan penuh tanpa dipotong — potret, lebar atau persegi semuanya sesuai.</span></div></div></div>
       <div class="field"><span>Ikon (jika tiada gambar)</span><div class="icon-pick" id="iconPick"></div></div>
-      <div class="grid2">
-        <label class="field"><span>Warna tema</span><input name="color" type="color" value="#9b7bff" style="height:44px;padding:4px"></label>
+      <div>
+        <label class="field" hidden><span>Warna tema</span><input name="color" type="color" value="#9b7bff" style="height:44px;padding:4px"></label>
         <label class="field"><span>Terma lesen untuk pembeli</span><input name="licence_note" maxlength="140" placeholder="cth: Kegunaan peribadi / satu kelas. Dilarang jual semula."></label>
       </div>
       <div id="mediaBox"></div>
@@ -361,6 +363,7 @@
 <script src="lib.js"></script>
 <script src="product-detail.js"></script>
 <script src="media-edit.js"></script>
+<script src="extra-files.js"></script>
 <script src="profil-edit.js"></script>
 <script src="aduan.js"></script>
 <script src="seller.js"></script>

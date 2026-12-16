@@ -38,7 +38,8 @@ window.IQScreen = (() => {
   const rm = s => "RM" + (s / 100).toFixed(2);
 
   function scan(p, { commissionPct } = {}) {
-    const fields = [p.title, p.description, p.title_en, p.description_en, p.licence_note, p.file_name, p.subject].join(" \n ");
+    const fnames = [p.file_name, ...(Array.isArray(p.extra_files) ? p.extra_files.map(f => f && f.name) : [])].filter(Boolean);
+    const fields = [p.title, p.description, p.title_en, p.description_en, p.licence_note, ...fnames, p.subject].join(" \n ");
     const txt = norm(fields), flags = [];
     RULES.forEach(r => {
       const hit = r.words.filter(w => has(txt, w)).concat((r.extra || []).filter(re => re.test(txt)).map(re => (txt.match(re) || [""])[0].trim()));
@@ -48,7 +49,7 @@ window.IQScreen = (() => {
     const kids = lv.some(l => KIDS.includes(l));
     if (kids) flags.filter(f => f.sev === "warn" && ["adult", "3r", "health", "scam"].includes(f.id)).forEach(f => { f.sev = "block"; f.label += T(" — untuk kanak-kanak", " — aimed at children"); });
     // fail & pautan
-    if (p.file_name && RISKY_EXT.test(p.file_name)) flags.push({ id: "exe", sev: "block", label: T("Fail boleh laku (risiko malware)", "Executable file (malware risk)"), law: T("Akta Jenayah Komputer 1997", "Computer Crimes Act 1997"), hits: [p.file_name] });
+    if (fnames.some(n => RISKY_EXT.test(n))) flags.push({ id: "exe", sev: "block", label: T("Fail boleh laku (risiko malware)", "Executable file (malware risk)"), law: T("Akta Jenayah Komputer 1997", "Computer Crimes Act 1997"), hits: fnames.filter(n => RISKY_EXT.test(n)) });
     const urls = [p.app_url, p.demo_url, p.video_url].filter(Boolean);
     if (urls.some(u => !/^https:\/\//i.test(u))) flags.push({ id: "http", sev: "warn", label: T("Pautan tidak selamat (bukan https)", "Insecure link (not https)"), hits: urls.filter(u => !/^https:\/\//i.test(u)) });
     if (urls.some(u => /(bit\.ly|tinyurl|t\.ly|cutt\.ly|shorturl|s\.id|rb\.gy|is\.gd)\//i.test(u))) flags.push({ id: "short", sev: "warn", label: T("Pautan pendek — semak destinasi sebenar", "Short link — check the real destination"), hits: urls.filter(u => /(bit\.ly|tinyurl|t\.ly|cutt\.ly|shorturl|s\.id|rb\.gy|is\.gd)\//i.test(u)) });
@@ -68,8 +69,8 @@ window.IQScreen = (() => {
     if (!p.licence_note) tips.push(T("Tiada terma lesen untuk pembeli.", "No licence terms for buyers."));
     if (p.category === "Pendidikan" && !p.subject) tips.push(T("Produk Pendidikan tanpa subjek.", "Education product without a subject."));
     if (p.kind === "download" && !p.file_path) tips.push(T("Belum ada fail untuk dimuat turun.", "No downloadable file yet."));
-    if (/\.zip$/i.test(p.file_name || "")) tips.push(T("Fail ZIP — buka dan semak isinya secara manual.", "ZIP file — open it and check the contents manually."));
-    if (/\.html?$/i.test(p.file_name || "")) tips.push(T("Fail HTML — mungkin mengandungi skrip; buka dengan berhati-hati.", "HTML file — may contain scripts; open with care."));
+    if (fnames.some(n => /\.zip$/i.test(n))) tips.push(T("Fail ZIP — buka dan semak isinya secara manual.", "ZIP file — open it and check the contents manually."));
+    if (fnames.some(n => /\.html?$/i.test(n))) tips.push(T("Fail HTML — mungkin mengandungi skrip; buka dengan berhati-hati.", "HTML file — may contain scripts; open with care."));
 
     const verdict = flags.some(f => f.sev === "block") ? "block" : flags.length ? "warn" : "ok";
     const pct = commissionPct ?? 25, plat = Math.round((p.price_sen || 0) * pct / 100);

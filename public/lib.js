@@ -15,6 +15,14 @@ window.BD = (() => {
   } catch {}
   // Panel admin guna sesi berasingan bagi setiap tab (sessionStorage): tab admin tidak berkongsi log masuk
   // dengan tab kedai / affiliate / seller, dan tab admin baharu sentiasa bermula dengan log masuk semula.
+  // Pautan "lupa kata laluan" dari e-mel: jika Supabase membawa pelanggan ke halaman lain (contohnya
+  // halaman utama), hantar terus ke akaun.html supaya borang kata laluan baharu dipaparkan.
+  const authHash = location.hash || "";
+  window.__iqRecovery = /(^|[#&])type=recovery(&|$)/.test(authHash);
+  window.__iqAuthError = /(^|[#&])error_code=/.test(authHash) ? new URLSearchParams(authHash.slice(1)) : null;
+  if ((window.__iqRecovery || window.__iqAuthError) && !/\/akaun(\.html)?$/.test(location.pathname)) {
+    location.replace("akaun.html" + location.search + authHash); return;
+  }
   const isAdminPage = /\/admin(\.html)?$/.test(location.pathname);
   const sbOpts = isAdminPage ? { auth: { storage: window.sessionStorage, storageKey: "iq-admin-auth", persistSession: true } } : undefined;
   const sb = ready ? window.supabase.createClient(C.supabaseUrl, C.supabaseAnonKey, sbOpts) : null;

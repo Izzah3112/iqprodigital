@@ -6,7 +6,7 @@ const DATETIME = new Intl.DateTimeFormat("ms-MY", { day: "numeric", month: "shor
 const STATUS = { paid: "Dibayar", pending: "Belum dibayar", failed: "Gagal", cancelled: "Dibatalkan", refunded: "Dipulangkan" };
 const CSTATUS = { pending: "Pending", approved: "Diluluskan", paid: "Dibayar", cancelled: "Dibatalkan" };
 const MSTATE = { unpaid: "Yuran belum dibayar", active: "Ahli hingga", expiring: "Hampir tamat", expired: "Keahlian tamat" };
-const ASTATUS = { pending: "Menunggu", active: "Aktif", suspended: "Digantung", rejected: "Ditolak" };
+const ASTATUS = { pending: "Menunggu", active: "Aktif", suspended: "Dibuang", rejected: "Ditolak" }; // affiliate tiada status "digantung"
 const KIND = { download: "Fail", license: "App berlesen", bundle: "Bundle", membership: "Keahlian affiliate" };
 const toSen = v => (v === "" || v == null ? null : Math.round(parseFloat(v) * 100));
 const fromSen = s => (s == null ? "" : (s / 100).toFixed(2));
@@ -201,7 +201,7 @@ window.adminDeleteProduct = async (p, after) => {
   const { data: r, error } = await sb.rpc("admin_delete_product", { p_id: p.id });
   if (error) { fail(error); return false; }
   if (r.mode === "deleted" && r.files) {
-    try { if (r.files.file) await sb.storage.from("product-files").remove([r.files.file]);
+    try { const fls = [r.files.file, ...(r.files.extra || [])].filter(Boolean); if (fls.length) await sb.storage.from("product-files").remove(fls);
       const imgs = [r.files.image, ...(r.files.gallery || [])].filter(Boolean); if (imgs.length) await sb.storage.from("product-images").remove(imgs); } catch {}
   }
   toast(r.message, "good"); after && after(); window.refreshAdminTasks?.(); return true;
@@ -221,8 +221,9 @@ function previewImage(src, icon, color) {
   $("#imgPreview").innerHTML = src ? BD.photoHtml(src, "") : iconSvg(icon || "worksheet");
 }
 const mediaEd = BD.mediaEditor($("#mediaBox"));
+const xFiles = ExtraFiles($("#extraFiles"), { accept: pf.file.getAttribute("accept") || "", maxMB: 50 });
 function openProduct(p) {
-  editing = p; removeImage = false; pf.reset(); mediaEd.set(p);
+  editing = p; removeImage = false; pf.reset(); mediaEd.set(p); xFiles.set(p);
   $("#prodTitle").textContent = p ? "Edit produk" : "Produk baharu";
   pf.title.value = p?.title || ""; pf.slug.value = p?.slug || ""; pf.slug.dataset.touched = p ? "1" : "";
   pf.description.value = p?.description || ""; pf.title_en.value = p?.title_en || ""; pf.description_en.value = p?.description_en || "";
@@ -234,6 +235,7 @@ function openProduct(p) {
   (pf.querySelector(`[name=icon][value="${p?.icon || "worksheet"}"]`) || pf.querySelector("[name=icon]")).checked = true;
   $("#currentFile").textContent = p?.file_name ? "Fail semasa: " + p.file_name + " (pilih fail baharu untuk menggantikan)" : "Tiada fail lagi";
   $("#removeImage").hidden = !p?.image_path;
+  pf.image.required = !p?.image_path; // gambar produk wajib
   previewImage(imageUrl(p?.image_path), p?.icon, p?.color);
   const chosen = new Set(bundleMap[p?.id] || []);
   $("#bundleList").innerHTML = allProducts.filter(x => x.id !== p?.id && x.kind !== "bundle" && !x.seller_id)
@@ -251,7 +253,7 @@ pf.kind.addEventListener("change", syncKindFields);
 pf.image.addEventListener("change", () => { const f = pf.image.files[0]; if (f) previewImage(URL.createObjectURL(f)); });
 iconPick.addEventListener("change", () => { if (!pf.image.files[0] && (!editing?.image_path || removeImage)) previewImage("", pf.icon.value, pf.color.value); });
 pf.color.addEventListener("input", () => $("#imgPreview").style.setProperty("--c", pf.color.value));
-$("#removeImage").addEventListener("click", () => { removeImage = true; pf.image.value = ""; $("#removeImage").hidden = true; previewImage("", pf.icon.value, pf.color.value); });
+$("#removeImage").addEventListener("click", () => { removeImage = true; pf.image.value = ""; $("#removeImage").hidden = true; pf.image.required = true; previewImage("", pf.icon.value, pf.color.value); });
 
 async function upload(bucket, slug, file) {
   const path = `${slug}/${Date.now()}-${safeName(file.name)}`;
@@ -290,6 +292,10 @@ pf.addEventListener("submit", async e => {
     if (img) { btn.textContent = "Memuat naik gambar…"; row.image_path = await upload("product-images", slug, img); }
     else if (removeImage) row.image_path = null;
     if (file) { btn.textContent = "Memuat naik fail…"; row.file_path = await upload("product-files", slug, file); row.file_name = safeName(file.name); }
+    let xRemoved = [];
+    if (row.kind === "download") {
+      if (xFiles.changed(editing)) { btn.textContent = "Memuat naik fail tambahan…"; row.extra_files = await xFiles.values(f => upload("product-files", slug, f)); xRemoved = xFiles.removed(editing, row.extra_files); }
+    } else if (editing?.extra_files?.length) { row.extra_files = []; xRemoved = editing.extra_files.map(f => f.path); }
     btn.textContent = "Memuat naik galeri…";
     Object.assign(row, await mediaEd.values(f => upload("product-images", slug, f)));
     btn.textContent = "Menyimpan…";
@@ -297,6 +303,7 @@ pf.addEventListener("submit", async e => {
                         : await sb.from("products").insert(row).select().single();
     if (res.error) throw new Error(/duplicate key.*slug/.test(res.error.message) ? "Slug ini sudah digunakan produk lain." : res.error.message);
     const id = res.data.id;
+    if (xRemoved.length) { try { await sb.storage.from("product-files").remove(xRemoved); } catch {} }
     if (row.kind === "bundle") {
       const picked = $$("[name=bundle_item]:checked", pf).map(i => i.value);
       await sb.from("bundle_items").delete().eq("bundle_id", id);
@@ -326,7 +333,7 @@ async function loadOrders(append = false) {
   if (term) q = q.or(`order_no.ilike.%${term}%,email.ilike.%${term}%,full_name.ilike.%${term}%`);
   const { data, error } = await q;
   if (error) return fail(error);
-  const html = data.map(o => `<tr class="click" data-order="${o.id}"><td><b>${esc(o.order_no)}</b></td><td>${DATETIME.format(new Date(o.created_at))}</td><td>${esc(o.full_name || "")}<br><small class="muted">${esc(o.email)}</small></td><td>${esc(o.order_items.map(i => i.title).join(", "))}${o.referral_code ? `<br><small class="ref-tag ${o.referral_type || ""}">${o.referral_type === "seller" ? "🏪 Kod seller" : o.referral_type === "store" ? "Kod kedai" : "🔗 Affiliate"} · ${esc(o.referral_code)}</small>` : ""}</td><td class="num">${rm(o.total_sen)}</td><td><span class="pill ${o.status}">${STATUS[o.status]}</span></td></tr>`).join("");
+  const html = data.map(o => `<tr class="click" data-order="${o.id}"><td><b>${esc(o.order_no)}</b></td><td>${DATETIME.format(new Date(o.created_at))}</td><td>${esc(o.full_name || "")}<br><small class="muted">${esc(o.email)}</small></td><td>${esc((o.order_items || []).map(i => i.title).join(", "))}${o.referral_code ? `<br><small class="ref-tag ${o.referral_type || ""}">${o.referral_type === "seller" ? "🏪 Kod seller" : o.referral_type === "store" ? "Kod kedai" : "🔗 Affiliate"} · ${esc(o.referral_code)}</small>` : ""}</td><td class="num">${rm(o.total_sen)}</td><td><span class="pill ${o.status}">${STATUS[o.status]}</span></td></tr>`).join("");
   $("#orderRows").innerHTML = append ? $("#orderRows").innerHTML + html : html || '<tr><td colspan="6"><div class="empty-box">Tiada pesanan ditemui.</div></td></tr>';
   $("#moreOrders").hidden = data.length < PAGE;
 }
@@ -384,7 +391,9 @@ $("#oActions").addEventListener("click", async e => {
   if (b.dataset.act === "cancel" && !confirmBox("Batalkan pesanan ini?")) return;
   if (b.dataset.act === "refund" && !confirmBox("Tandakan pesanan ini sebagai REFUND? Komisen affiliate berkaitan akan dibatalkan atau ditolak semula.")) return;
   b.disabled = true;
-  try { const r = await api("admin-order", { order: id, action: b.dataset.act }); toast(r.message, r.ok ? "good" : "info"); openOrder(id); loadOrders(); }
+  try { const r = await api("admin-order", { order: id, action: b.dataset.act }); toast(r.message, r.ok ? "good" : "info");
+    if (b.dataset.act === "resend") openOrder(id); else $("#orderDialog").close(); // keputusan → kembali ke senarai
+    loadOrders(); }
   catch (err) { fail(err); b.disabled = false; }
 });
 $("#oBody").addEventListener("click", async e => {
@@ -521,8 +530,8 @@ function renderAffs() {
     const btn = (act, label, cls = "") => `<button class="btn-sm ${cls}" type="button" data-aff-act="${act}" data-id="${a.id}">${label}</button>`;
     const view = `<button class="btn-sm ${a.status === "pending" ? "solid" : ""}" type="button" data-aff-view="${a.id}">Semak</button>`;
     const acts = view + (a.status === "pending" ? ""
-      : a.status === "active" ? (a.bank_verified ? "" : `<button class="btn-sm solid" type="button" data-aff-view="${a.id}">📄 Semak penyata</button>`) + btn("suspend", "Gantung", "danger")
-      : a.status === "suspended" ? btn("reactivate", "Aktifkan semula") : "");
+      : a.status === "active" ? (a.bank_verified ? "" : `<button class="btn-sm solid" type="button" data-aff-view="${a.id}">📄 Semak penyata</button>`)
+      : a.status === "suspended" ? btn("reactivate", "Pulihkan") : "");
     const flags = [a.refunds ? a.refunds + " refund" : "", a.clicks > 50 && a.conversion > 30 ? "penukaran luar biasa" : ""].filter(Boolean);
     return `<tr><td><b>${esc(a.full_name)}</b><br><small class="muted">${esc(a.email)} · ${esc(a.promo_channel || "")}</small>${a.inviter_id ? `<br><span class="inv-tag">👥 Dijemput oleh ${esc(a.inviter_name || "")} <code>${esc(a.inviter_code || "")}</code></span>` : ""}${a.invited_count ? `<br><span class="inv-tag own">🤝 ${a.invited_count} affiliate jemputan</span>` : ""}${flags.length ? `<br><span class="flag">⚠ ${esc(flags.join(", "))}</span>` : ""}</td>
       <td>${a.code ? `<code>${esc(a.code)}</code>` : '<span class="muted">—</span>'}</td>

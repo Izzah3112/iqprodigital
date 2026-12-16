@@ -151,3 +151,6 @@
 .st-art img.photo-fit{object-fit:contain}
 .st-tags{z-index:3}
 .st-lvl{margin:0 0 18px}
+/* Gambar banner kedai (pilihan) */
+.st-cover.has-img{background:linear-gradient(to bottom,rgba(13,10,42,.05) 0%,rgba(13,10,42,.15) 55%,rgba(13,10,42,.55) 100%),var(--banner) center/cover no-repeat,#0d0a2a}
+.st-cover.has-img::after,.st-cover.has-img .st-cover-art{display:none}

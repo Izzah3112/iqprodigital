@@ -281,6 +281,11 @@ function renderPreview() {
   const pv = $("#storePreview"); pv.style.setProperty("--store", color); pv.style.setProperty("--store-ink", inkFor(color));
   const logoFile = f.logo.files[0];
   const logo = logoFile ? URL.createObjectURL(logoFile) : sl.logo_path ? imageUrl(sl.logo_path) : null;
+  // Gambar banner (pilihan) — jika tiada, warna kedai digunakan
+  const bnFile = f.banner.files[0];
+  const bn = bnFile ? URL.createObjectURL(bnFile) : (!removeBanner && sl.banner_path) ? imageUrl(sl.banner_path) : null;
+  const cov = pv.querySelector(".spv-cover"); cov.classList.toggle("has-img", !!bn); cov.style.backgroundImage = bn ? 'url("' + bn.replace(/"/g, "%22") + '")' : "";
+  $("#removeBanner").hidden = !(bnFile || (!removeBanner && sl.banner_path));
   $("#pvLogo").innerHTML = logo ? '<img src="' + esc(logo) + '" alt="">' : "<span>" + esc((sl.store_name || "?")[0]) + "</span>";
   $("#pvName").innerHTML = esc(sl.store_name) + (sl.featured ? ' <em>★ Seller Pilihan</em>' : "");
   $("#pvTag").textContent = f.tagline.value.trim() || "Tambah tagline untuk kedai anda";
@@ -297,6 +302,7 @@ function renderAccount() {
   $("#swatches").innerHTML = SWATCHES.map(c => '<button type="button" data-c="' + c + '" style="--s:' + c + '" aria-label="Warna ' + c + '"></button>').join("") +
     '<label class="sw-custom" title="Warna lain"><input type="color" id="swCustom" value="' + esc(sl.banner_color || "#9b7bff") + '">+</label>';
   $("#featBadge").hidden = !sl.featured;
+  removeBanner = false; sf.banner.value = "";
   renderPreview(); renderRename();
   $("#bankNow").innerHTML = "Semasa: <b>" + esc(sl.bank_name) + " ····" + esc(sl.bank_account_last4) + "</b> (" + esc(sl.bank_account_name) + ") — " +
     (sl.bank_verified ? '<span class="pill paid">Disahkan</span>' : '<span class="pill pending">Belum disahkan</span>');
@@ -387,8 +393,9 @@ function syncProd() {
 }
 function preview(src) { $("#imgPreview").style.setProperty("--c", pf.color.value); $("#imgPreview").innerHTML = src ? BD.photoHtml(src, "") : iconSvg(pf.icon.value || "worksheet"); }
 const mediaEd = BD.mediaEditor($("#mediaBox"));
+const xFiles = ExtraFiles($("#extraFiles"), { accept: pf.file.getAttribute("accept") || "", maxMB: 50 });
 function openProd(p) {
-  editing = p; pf.reset(); mediaEd.set(p);
+  editing = p; pf.reset(); mediaEd.set(p); xFiles.set(p);
   $("#prodTitle").textContent = p ? "Edit produk" : "Produk baharu";
   pf.title.value = p?.title || ""; pf.description.value = p?.description || "";
   pf.title_en.value = p?.title_en || ""; pf.description_en.value = p?.description_en || ""; pf.querySelector(".en-box").open = !!(p?.title_en || p?.description_en); pf.kind.value = p?.kind || "download"; pf.category.value = p ? BD.catOf(p) : "Pendidikan";
@@ -398,6 +405,7 @@ function openProd(p) {
   pf.sale_price.value = p?.sale_price_sen != null ? (p.sale_price_sen / 100).toFixed(2) : "";
   pf.sale_ends_at.value = (() => { if (!p?.sale_ends_at) return ""; const d = new Date(p.sale_ends_at); return new Date(d - d.getTimezoneOffset() * 6e4).toISOString().slice(0, 16); })();
   removeImg = false; $("#removeImage").hidden = !p?.image_path; $("#reviewRule").hidden = !p;
+  pf.image.required = !p?.image_path; // gambar produk wajib
   (pf.querySelector('[name=icon][value="' + (p?.icon || "worksheet") + '"]') || pf.querySelector("[name=icon]")).checked = true;
   $("#currentFile").textContent = p?.file_name ? "Fail semasa: " + p.file_name + " (pilih fail baharu untuk menggantikan)" : "Tiada fail lagi";
   $("#reviewNote").hidden = !(p && (p.review_note || p.review_status === "approved"));
@@ -408,7 +416,7 @@ function openProd(p) {
 ["input", "change"].forEach(ev => pf.addEventListener(ev, e => { if (e.target.name !== "image") syncProd(); }));
 let removeImg = false;
 pf.image.addEventListener("change", () => { const f = pf.image.files[0]; if (f) { removeImg = false; preview(URL.createObjectURL(f)); } });
-$("#removeImage").addEventListener("click", () => { removeImg = true; pf.image.value = ""; $("#removeImage").hidden = true; preview(""); });
+$("#removeImage").addEventListener("click", () => { removeImg = true; pf.image.value = ""; $("#removeImage").hidden = true; pf.image.required = true; preview(""); });
 $("#iconPick").addEventListener("change", () => { if (!pf.image.files[0]) preview(removeImg ? "" : imageUrl(editing?.image_path)); });
 $$("[data-close]").forEach(b => b.addEventListener("click", () => b.closest("dialog").close()));
 $("#newProd").addEventListener("click", () => openProd(null));
@@ -443,10 +451,19 @@ pf.addEventListener("submit", async e => {
     if (file && args.kind === "download") { btn.textContent = "Memuat naik fail…"; args.file_path = await upload("product-files", file); args.file_name = safeName(file.name); }
     if (img) { btn.textContent = "Memuat naik gambar…"; args.image_path = await upload("product-images", img); }
     const r = await rpc("seller_save_product", args);
+    // Fail tambahan (bundle) — maksimum 4 lagi, jumlah 5 fail
+    let xMsg = null;
+    if (r.id && (xFiles.changed(editing) || args.kind !== "download")) {
+      if (args.kind === "download") btn.textContent = "Memuat naik fail tambahan…";
+      const list = args.kind === "download" ? await xFiles.values(f => upload("product-files", f)) : [];
+      const x = await rpc("seller_set_extra_files", { p_id: r.id, p_files: list });
+      if (x.removed?.length) { try { await sb.storage.from("product-files").remove(x.removed.filter(v => /^sellers\//.test(v))); } catch {} }
+      if (x.review) xMsg = x.message;
+    }
     // Pratonton (galeri / video / demo) disimpan berasingan dan dipaparkan terus tanpa semakan
     const tEn = pf.title_en.value.trim() || null, dEn = pf.description_en.value.trim() || null;
     const enChanged = tEn !== (editing?.title_en || null) || dEn !== (editing?.description_en || null);
-    let msg = r.message;
+    let msg = xMsg && r.live ? xMsg : r.message;
     if (r.id && (mediaEd.changed(editing) || enChanged)) {
       btn.textContent = "Memuat naik galeri…";
       const m = await mediaEd.values(f => upload("product-images", f));
@@ -471,7 +488,8 @@ $("#prodList").addEventListener("click", async e => {
       const r = await rpc("seller_delete_product", { p_id: p.id });
       if (r.mode === "deleted" && r.files) {
         const imgs = [r.files.image, ...(r.files.gallery || [])].filter(x => x && /^sellers\//.test(x));
-        try { if (r.files.file) await sb.storage.from("product-files").remove([r.files.file]); if (imgs.length) await sb.storage.from("product-images").remove(imgs); } catch {}
+        const fls = [r.files.file, ...(r.files.extra || [])].filter(x => x && /^sellers\//.test(x));
+        try { if (fls.length) await sb.storage.from("product-files").remove(fls); if (imgs.length) await sb.storage.from("product-images").remove(imgs); } catch {}
       }
       toast(r.message, "good"); return load();
     }
@@ -481,8 +499,10 @@ $("#prodList").addEventListener("click", async e => {
 });
 
 // ---------- Profil kedai ----------
-$("#storeForm").addEventListener("input", e => { if (e.target.name !== "logo") renderPreview(); });
-$("#storeForm").addEventListener("change", e => { if (e.target.name === "logo") renderPreview(); });
+let removeBanner = false;
+$("#storeForm").addEventListener("input", e => { if (!["logo", "banner"].includes(e.target.name)) renderPreview(); });
+$("#storeForm").addEventListener("change", e => { if (["logo", "banner"].includes(e.target.name)) { if (e.target.name === "banner") removeBanner = false; renderPreview(); } });
+$("#removeBanner").addEventListener("click", () => { $("#storeForm").banner.value = ""; removeBanner = true; renderPreview(); });
 $("#swatches").addEventListener("click", e => { const b = e.target.closest("[data-c]"); if (!b) return; $("#storeForm").banner_color.value = b.dataset.c; renderPreview(); });
 $("#swatches").addEventListener("input", e => { if (e.target.id === "swCustom") { $("#storeForm").banner_color.value = e.target.value; renderPreview(); } });
 $("#storeForm").addEventListener("submit", async e => {
@@ -492,9 +512,18 @@ $("#storeForm").addEventListener("submit", async e => {
       socials: Object.fromEntries(["facebook", "instagram", "tiktok", "youtube", "website"].map(k => [k, f[k].value.trim()])) };
     const logo = f.logo.files[0];
     if (logo) { if (logo.size > 2 * 1024 * 1024) throw new Error("Logo terlalu besar (maksimum 2MB)."); args.logo_path = await upload("product-images", logo); }
-    toast((await rpc("seller_update_store", args)).message, "good"); f.logo.value = ""; load();
+    const bnFile = f.banner.files[0];
+    if (bnFile && bnFile.size > 3 * 1024 * 1024) throw new Error("Gambar banner terlalu besar (maksimum 3MB).");
+    let msg = (await rpc("seller_update_store", args)).message;
+    if (bnFile || removeBanner) {
+      b.textContent = bnFile ? "Memuat naik banner…" : b.textContent;
+      const r = await rpc("seller_set_banner", { p_path: bnFile ? await upload("product-images", bnFile) : null });
+      if (r.old && /^sellers\//.test(r.old)) { try { await sb.storage.from("product-images").remove([r.old]); } catch {} }
+      msg = r.message;
+    }
+    toast(msg, "good"); f.logo.value = ""; f.banner.value = ""; removeBanner = false; load();
   } catch (err) { toast(err.message, "bad"); }
-  b.disabled = false;
+  b.disabled = false; b.textContent = "Simpan profil kedai";
 });
 $("#copyStore").addEventListener("click", async () => { toast((await BD.copyText($("#storeLink").value)) ? "Pautan kedai disalin." : "Salin secara manual.", "good"); });
 

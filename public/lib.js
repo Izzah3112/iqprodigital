@@ -180,8 +180,11 @@ window.BD = (() => {
   const REF_KEY = "bd_ref_v1";
   const cleanCode = c => String(c || "").trim().toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 20);
   const ref = {
-    get() { try { const r = JSON.parse(localStorage.getItem(REF_KEY)); if (r && Date.now() - r.at < 30 * 864e5) return r.code; } catch {} return ""; },
-    set(code) { try { localStorage.setItem(REF_KEY, JSON.stringify({ code: cleanCode(code), at: Date.now() })); } catch {} },
+    read() { try { const r = JSON.parse(localStorage.getItem(REF_KEY)); if (r && r.code && Date.now() - r.at < 30 * 864e5) return r; } catch {} return null; },
+    get() { const r = ref.read(); return r ? r.code : ""; },
+    // src: "link" = pautan affiliate/kod yang dimasukkan sendiri (diutamakan); "store" = diisi automatik oleh halaman kedai seller
+    source() { const r = ref.read(); return r ? (r.src || "link") : ""; },
+    set(code, src) { try { localStorage.setItem(REF_KEY, JSON.stringify({ code: cleanCode(code), at: Date.now(), src: src === "store" ? "store" : "link" })); } catch {} },
   };
   (() => {
     const code = cleanCode(new URLSearchParams(location.search).get("ref"));

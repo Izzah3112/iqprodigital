@@ -1,7 +1,6 @@
 // Kamus BM → EN (dijana; edit bebas). Kunci = teks BM tepat seperti dipaparkan.
 window.I18N_EN = {
-  "Dimiliki & dikendalikan oleh": "Owned & operated by",
-  "· SSM 202603319406 (AS0525892-T)": "· SSM 202603319406 (AS0525892-T)",
+  "Dimiliki oleh UMB Group Resources · SSM 202603319406 (AS0525892-T)": "Owned by UMB Group Resources · SSM 202603319406 (AS0525892-T)",
   "Gambar banner": "Banner image",
   "pilihan · JPG/PNG/WebP, maksimum 3MB · saiz terbaik 1600 × 400 piksel. Jika tiada, warna kedai digunakan.": "optional · JPG/PNG/WebP, max 3MB · best size 1600 × 400 px. If none, the store colour is used.",
   "Buang gambar banner": "Remove banner image",

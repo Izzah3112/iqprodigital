@@ -29,7 +29,8 @@
   st = data.store; list = data.products || [];
   const { data: rs } = await sb.rpc("review_stats"); ratingMap = rs || {};
   // Kod referral seller diisi automatik — kecuali pelanggan datang melalui link affiliate (?ref=…)
-  if (st.seller_code && !new URLSearchParams(location.search).get("ref")) BD.ref.set(st.seller_code);
+  // atau sudah ada kod affiliate tersimpan (30 hari): kod affiliate tidak ditimpa oleh kod seller
+  if (st.seller_code && !new URLSearchParams(location.search).get("ref") && BD.ref.source() !== "link") BD.ref.set(st.seller_code, "store");
   if (st.store_slug && st.store_slug !== slug) { try { const u = new URL(location.href); u.searchParams.set("s", st.store_slug); history.replaceState(null, "", u); } catch {} }
   const color = st.banner_color || "#9b7bff";
   document.title = st.store_name + " | IQ Pro Digital";

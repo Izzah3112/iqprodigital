@@ -1641,11 +1641,14 @@ dialog.sheet .sheet-body{background:#fff;min-width:0}
 @media (max-width:620px){.lib-item .lib-actions>.dl-files{flex-basis:100%}.dl-files .btn-sm{max-width:none;width:100%}.lib-item .lib-actions>button,.lib-item .lib-actions>a{align-self:flex-start}}
 
 /* ---- Panel admin, seller & affiliate lebih padat (tulisan, jarak & kotak dikecilkan seragam) ---- */
-body.admin .admin-main,body.admin .admin-side,body.admin dialog,
+/* Sidebar admin: kecilkan ISI sahaja (bukan kotak) supaya sidebar kekal penuh setinggi skrin */
+body.admin .admin-main,body.admin .admin-side>*,body.admin dialog,
 body.dash .page-hero,body.dash .page-main,body.dash dialog{zoom:.88}
+body.admin .admin-side{overflow-y:auto;overflow-x:hidden;scrollbar-width:thin}
 @media(max-width:760px){
-  body.admin .admin-main,body.admin .admin-side,body.admin dialog,
+  body.admin .admin-main,body.admin .admin-side>*,body.admin dialog,
   body.dash .page-hero,body.dash .page-main,body.dash dialog{zoom:.84}
+  body.admin .admin-side{overflow-y:hidden;overflow-x:auto}
   /* iPhone: kekalkan saiz sebenar 16px pada ruangan isian supaya skrin tidak zoom sendiri */
   body.admin :is(.admin-main,dialog) :is(input,select,textarea),
   body.dash :is(.page-main,dialog) :is(input,select,textarea){font-size:calc(16px / .84)!important}
@@ -1681,5 +1684,12 @@ body.dash .page-hero,body.dash .page-main,body.dash dialog{zoom:.88}
 /* Pratonton banner kedai (dashboard seller) */
 .spv-cover.has-img{background-size:cover!important;background-position:center!important;background-repeat:no-repeat!important}
 /* Footer: maklumat syarikat pemilik platform */
-footer p .footer-co{display:block;margin-top:4px;font-size:12px;opacity:.75;letter-spacing:.01em}
-footer p .footer-co b{font-weight:700}
+footer p .footer-co{display:block;margin-top:6px;font-size:12px;line-height:1.5;opacity:.7;letter-spacing:.02em;font-weight:500}
+
+/* Footer tidak terhalang: troli tertutup tak tinggalkan bayang; pautan footer tak terpotong */
+.cart-drawer:not(.open){box-shadow:none;visibility:hidden;transition:transform .4s var(--ease),visibility 0s linear .4s}
+.cart-drawer.open{visibility:visible}
+footer{flex-wrap:wrap;row-gap:14px;padding-bottom:calc(28px + env(safe-area-inset-bottom,0px))}
+footer>div{flex-wrap:wrap;gap:10px 20px}
+footer>div a{white-space:nowrap}
+@media(min-width:761px){footer p .footer-co{white-space:nowrap}}

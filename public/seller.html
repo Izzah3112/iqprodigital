@@ -151,7 +151,9 @@
 
 <!-- Dashboard seller -->
 <div class="aff-section" id="vDash" hidden>
-  <nav class="dash-nav" id="tabs" aria-label="Menu dashboard seller"><button data-tab="home">🏠 Ringkasan</button><button data-tab="products" class="active">📦 Produk saya</button><button data-tab="sales">📈 Jualan</button><button data-tab="payouts">💰 Payout</button><button data-tab="complaints">💬 Aduan <em class="tab-badge" id="scpBadge" hidden></em></button><button data-tab="reviews">⭐ Ulasan</button><button data-tab="account">👤 Profil &amp; akaun</button></nav>
+  <nav class="dash-nav" id="tabs" aria-label="Menu dashboard seller"><button data-tab="home">🏠 Ringkasan</button><button data-tab="notif">🔔 Notifikasi<em class="tab-badge" id="selNtBadge" hidden></em></button><button data-tab="products" class="active">📦 Produk saya</button><button data-tab="sales">📈 Jualan</button><button data-tab="payouts">💰 Payout</button><button data-tab="complaints">💬 Aduan <em class="tab-badge" id="scpBadge" hidden></em></button><button data-tab="reviews">⭐ Ulasan</button><button data-tab="account">👤 Profil &amp; akaun</button></nav>
+  <section data-tabp="notif" class="card notif-card" id="selNotif"></section>
+
   <section data-tabp="home" class="card store-card">
     <div><span class="eyebrow-dark">KEDAI ANDA</span><h2 id="dStore">—</h2><p class="muted" id="dMeta"></p></div>
     <div class="store-id"><span>ID seller</span><b id="dCode">—</b></div>
@@ -367,4 +369,5 @@
 <script src="profil-edit.js"></script>
 <script src="aduan.js"></script>
 <script src="seller.js"></script>
+<script src="seller-notif.js"></script>
 </body></html>

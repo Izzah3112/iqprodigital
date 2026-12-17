@@ -1273,3 +1273,55 @@ begin
   return jsonb_build_object('ok', true, 'old', old, 'message', 'Gambar banner seller dibuang.');
 end $$;
 grant execute on function public.admin_seller_clear_banner(uuid) to authenticated;
+
+-- =====================================================================
+-- 24. Notifikasi seller: rekod masa produk disemak admin & masa akaun bank disahkan
+--     (dashboard seller membina notifikasi daripada data sedia ada + dua tarikh ini)
+-- =====================================================================
+alter table public.products add column if not exists reviewed_at timestamptz;
+alter table public.sellers add column if not exists bank_verified_at timestamptz;
+
+create or replace function public.products_reviewed_at() returns trigger language plpgsql as $$
+begin
+  if new.review_status is distinct from old.review_status then new.reviewed_at := now(); end if;
+  return new;
+end $$;
+drop trigger if exists products_reviewed_at on public.products;
+create trigger products_reviewed_at before update of review_status on public.products for each row execute function public.products_reviewed_at();
+
+create or replace function public.sellers_bank_verified_at() returns trigger language plpgsql as $$
+begin
+  if new.bank_verified and not coalesce(old.bank_verified, false) then new.bank_verified_at := now();
+  elsif not new.bank_verified then new.bank_verified_at := null; end if;
+  return new;
+end $$;
+drop trigger if exists sellers_bank_verified_at on public.sellers;
+create trigger sellers_bank_verified_at before update of bank_verified on public.sellers for each row execute function public.sellers_bank_verified_at();
+
+create or replace function public.seller_public(s sellers) returns jsonb language sql stable as $$
+  select jsonb_build_object('id', s.id, 'seller_code', s.seller_code, 'status', s.status, 'store_name', s.store_name, 'about', s.about,
+    'seller_type', s.seller_type, 'full_name', s.full_name, 'id_last4', right(regexp_replace(s.id_no, '\W', '', 'g'), 4), 'ssm_no', s.ssm_no,
+    'email', s.email, 'phone', s.phone, 'address', s.address, 'bank_name', s.bank_name, 'bank_account_name', s.bank_account_name,
+    'bank_account_last4', right(s.bank_account_no, 4), 'bank_verified', s.bank_verified, 'bank_verified_at', s.bank_verified_at, 'suspended_reason', s.suspended_reason,
+    'agreement', s.agreement - 'ip', 'created_at', s.created_at, 'approved_at', s.approved_at,
+    'documents', coalesce((select jsonb_agg(d - 'path') from jsonb_array_elements(s.documents) d), '[]'), 'info_request', s.info_request,
+    'store_slug', s.store_slug, 'logo_path', s.logo_path, 'banner_color', s.banner_color, 'banner_path', s.banner_path, 'featured', s.featured);
+$$;
+
+-- =====================================================================
+-- 25. Backup data (admin): semua jadual dalam skema public dalam satu fail JSON
+--     Fail Storage (produk & gambar) tidak termasuk.
+-- =====================================================================
+create or replace function public.admin_backup() returns jsonb language plpgsql security definer set search_path = public as $$
+declare r record; v jsonb; tabs jsonb := '{}'::jsonb;
+begin
+  perform iq_need_admin();
+  for r in select c.relname from pg_class c join pg_namespace n on n.oid = c.relnamespace
+           where n.nspname = 'public' and c.relkind = 'r' order by c.relname loop
+    execute format('select coalesce(jsonb_agg(to_jsonb(t)), ''[]''::jsonb) from public.%I t', r.relname) into v;
+    tabs := tabs || jsonb_build_object(r.relname, v);
+  end loop;
+  return jsonb_build_object('app', 'IQ Pro Digital', 'generated_at', now(), 'version', 1, 'tables', tabs);
+end $$;
+revoke all on function public.admin_backup() from public, anon;
+grant execute on function public.admin_backup() to authenticated;

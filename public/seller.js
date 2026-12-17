@@ -659,7 +659,7 @@ async function load() {
   try {
     D = await rpc("seller_dashboard");
     if (!D.seller) { renderPitch(D.settings, true); return renderApply(D); }
-    if (D.seller.status === "active") { renderDash(); loadSellerCp(); loadSellerRv(); return; }
+    if (D.seller.status === "active") { renderDash(); if (window.renderSellerNotif) window.renderSellerNotif(D); loadSellerCp(); loadSellerRv(); return; }
     renderStatus(D.seller);
   } catch (err) { toast(err.message, "bad"); }
 }

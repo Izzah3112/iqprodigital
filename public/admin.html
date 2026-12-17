@@ -30,6 +30,7 @@
       <label class="field"><span>E-mel</span><input type="email" name="email" required autocomplete="username"></label>
       <label class="field"><span>Kata laluan</span><input type="password" name="password" required autocomplete="current-password"></label>
       <button class="button primary full" type="submit">Log masuk</button>
+      <a class="link-btn gate-forgot" href="akaun.html?lupa=1">Lupa kata laluan?</a>
     </form>
     <div id="gateActions" class="stack" style="margin-top:18px" hidden>
       <button class="btn-sm" id="gateLogout" type="button">Log keluar</button>
@@ -186,6 +187,24 @@
         <label class="field"><span>Nota kaki resit</span><textarea name="receipt_note" maxlength="300" style="min-height:70px"></textarea></label>
         <div class="toolbar"><button class="button primary" type="submit">Simpan tetapan</button><span class="hint">Perubahan terpakai pada semua resit, termasuk resit lama.</span></div>
       </form>
+      <div class="sec-grid" style="max-width:760px">
+        <form class="panel" id="pwForm" autocomplete="on">
+          <h2>🔐 Tukar kata laluan admin</h2>
+          <p class="hint">Gunakan sekurang-kurangnya 12 aksara: huruf besar, huruf kecil, nombor dan simbol.</p>
+          <input type="text" name="username" autocomplete="username" hidden>
+          <label class="field"><span>Kata laluan semasa</span><input type="password" name="current" required autocomplete="current-password"></label>
+          <label class="field"><span>Kata laluan baharu</span><input type="password" name="pw1" required minlength="8" autocomplete="new-password"></label>
+          <label class="field"><span>Ulang kata laluan baharu</span><input type="password" name="pw2" required minlength="8" autocomplete="new-password"></label>
+          <div class="toolbar"><button class="button primary" type="submit">Tukar kata laluan</button></div>
+        </form>
+        <div class="panel" id="backupBox">
+          <h2>💾 Backup data</h2>
+          <p class="hint">Muat turun salinan semua data kedai (produk, pesanan, pelanggan, affiliate, seller, komisen &amp; payout) dalam satu fail. Simpan di tempat selamat — fail ini mengandungi maklumat peribadi pelanggan dan akaun bank.</p>
+          <p class="bk-last" id="bkLast"></p>
+          <div class="toolbar"><button class="button primary" type="button" id="bkBtn">Muat turun backup</button></div>
+          <p class="hint">Fail produk &amp; gambar (Storage) tidak termasuk — simpan salinan asal fail produk anda sendiri. Disyorkan: buat backup sekurang-kurangnya sebulan sekali.</p>
+        </div>
+      </div>
     </section>
 
     <!-- CODES -->
@@ -539,4 +558,6 @@
 <script src="admin-alerts.js"></script>
 <script src="admin-aduan.js"></script>
 <script src="admin-ulasan.js"></script>
+<script src="admin-menu.js"></script>
+<script src="admin-security.js"></script>
 </body></html>

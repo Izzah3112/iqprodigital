@@ -138,7 +138,7 @@ function renderNotif(d) {
   const a = d.affiliate, m = d.membership || {}, box = $("#affNotif");
   const L4 = (a.bank_name || "") + " ····" + (a.bank_account_last4 || "");
   const N = [];
-  const add = (ic, cls, title, text, at) => at && N.push({ ic, cls, title, text, at: new Date(at).getTime() });
+  const add = (ic, cls, title, text, at, key) => at && N.push({ ic, cls, title, text, at: new Date(at).getTime(), key });
   (d.payouts || []).forEach(p => {
     if (p.status === "paid") add("💸", "good", "Komisen " + rm(p.amount_sen) + " telah dibayar", "Dipindahkan ke " + (p.bank_name || "") + " ····" + (p.bank_last4 || "") + (p.ref ? " · rujukan " + p.ref : "") + ".", p.paid_at || p.created_at);
     else if (p.status === "pending") add("🏦", "", "Payout " + rm(p.amount_sen) + " sedang diproses", "Wang akan dipindahkan ke " + (p.bank_name || "") + " ····" + (p.bank_last4 || "") + " dalam masa terdekat.", p.created_at);
@@ -153,31 +153,38 @@ function renderNotif(d) {
     }
   });
   if (a.bank_verified) add("✅", "good", "Akaun bank disahkan", "Komisen akan dipindahkan ke " + L4 + ".", a.bank_verified_at || a.approved_at);
-  else if (a.bank_doc_note) add("⚠️", "bad", "Admin minta kemas kini akaun bank", a.bank_doc_note + " — hantar semula maklumat bank dan penyata di bahagian Akaun bank penerima.", a.bank_note_at || Date.now());
+  else if (a.bank_doc_note) add("⚠️", "bad", "Admin minta kemas kini akaun bank", a.bank_doc_note + " — hantar semula maklumat bank dan penyata di bahagian Akaun bank penerima.", a.bank_note_at || Date.now(), "bank-note-" + a.bank_doc_note);
   else if (a.bank_doc_path) add("⏳", "", "Akaun bank sedang disemak admin", "Admin sedang membandingkan penyata dengan " + L4 + ".", a.bank_doc_uploaded_at || a.created_at);
   if (m.paid_at) add("🎉", "good", "Keahlian aktif — kod " + a.code + " sudah boleh digunakan", "Kongsi pautan referral anda untuk mula menjana komisen.", m.paid_at);
-  if (m.state === "expiring") add("⏰", "bad", "Keahlian tamat dalam " + m.days_left + " hari", "Renew supaya kod anda kekal aktif.", Date.now() - 1);
+  if (m.state === "expiring") add("⏰", "bad", "Keahlian tamat dalam " + m.days_left + " hari", "Renew supaya kod anda kekal aktif.", Date.now() - 1, "expiring-" + m.expires_at);
   if (m.state === "expired") add("⏰", "bad", "Keahlian telah tamat", "Renew untuk mengaktifkan semula kod " + a.code + ".", m.expires_at);
   N.sort((x, y) => y.at - x.at);
 
+  // Status baca setiap mesej: biru = belum dibaca, putih = sudah dibaca (tekan mesej untuk baca)
   const key = "iq_aff_seen_" + a.id; let seen = 0; try { seen = +localStorage.getItem(key) || 0; } catch {}
-  const unread = N.filter(n => n.at > seen).length;
+  const RKEY = "iq_aff_read_" + a.id; let read = []; try { read = JSON.parse(localStorage.getItem(RKEY)) || []; } catch {}
+  const nid = n => n.key || n.title + "|" + n.at;
+  const isNew = n => n.at > seen && !read.includes(nid(n));
+  const unread = N.filter(isNew).length;
+  const tb = $("#ntTabBadge"); if (tb) { tb.textContent = unread > 99 ? "99+" : unread; tb.hidden = !unread; }
   const bankSt = a.bank_verified ? ["good", "✓ Disahkan"] : a.bank_doc_note ? ["bad", "Perlu tindakan"] : a.bank_doc_path ? ["", "Sedang disemak"] : ["bad", "Tiada penyata"];
   const memSt = m.active ? ["good", "✓ Aktif"] : ["bad", m.state === "expired" ? "Tamat" : "Belum bayar"];
   const all = box.dataset.all === "1";
   box.innerHTML = '<div class="nt-head"><h2>🔔 Notifikasi' + (unread ? ' <span class="nt-badge">' + unread + " baharu</span>" : "") + "</h2>" +
-    (unread ? '<button class="btn-sm" type="button" data-nt-read>Tandakan sudah dibaca</button>' : "") + "</div>" +
+    (unread ? '<span class="hint nt-hint">Tekan mesej untuk tandakan sudah dibaca</span>' : "") + "</div>" +
     '<div class="nt-status"><div><span>Keahlian</span><b class="' + memSt[0] + '">' + memSt[1] + '</b></div><div><span>Kod referral</span><b class="' + (m.active ? "good" : "bad") + '" data-noi18n>' + esc(a.code || "—") + "</b></div>" +
     '<div><span>Akaun bank</span><b class="' + bankSt[0] + '">' + bankSt[1] + "</b></div></div>" +
-    (N.length ? '<ul class="nt-list">' + N.slice(0, all ? 50 : 5).map(n => '<li class="' + n.cls + (n.at > seen ? " new" : "") + '"><span class="nt-ic">' + n.ic + "</span><div><b>" + esc(n.title) + "</b><small>" + esc(n.text) + "</small></div><time>" + DATE.format(new Date(n.at)) + "</time></li>").join("") + "</ul>" +
+    (N.length ? '<ul class="nt-list">' + N.slice(0, all ? 50 : 5).map((n, i) => '<li class="' + n.cls + (isNew(n) ? " new" : "") + '" data-nt-i="' + i + '"' + (isNew(n) ? ' role="button" tabindex="0"' : "") + '><span class="nt-ic">' + n.ic + "</span><div><b>" + esc(n.title) + "</b><small>" + esc(n.text) + "</small></div><time>" + DATE.format(new Date(n.at)) + "</time></li>").join("") + "</ul>" +
       (N.length > 5 ? '<button class="link-btn" type="button" data-nt-all>' + (all ? "Tunjuk kurang" : "Lihat semua (" + N.length + ")") + "</button>" : "")
       : '<p class="muted" style="margin:0">Tiada notifikasi lagi.</p>');
   box.onclick = e => {
-    if (e.target.closest("[data-nt-read]")) { try { localStorage.setItem(key, String(Date.now())); } catch {} renderNotif(d); }
+    const li = e.target.closest("li.new[data-nt-i]");
+    if (li) { const n = N[+li.dataset.ntI]; if (n) { read.push(nid(n)); try { localStorage.setItem(RKEY, JSON.stringify(read.slice(-300))); } catch {} renderNotif(d); } }
     if (e.target.closest("[data-nt-all]")) { box.dataset.all = all ? "" : "1"; renderNotif(d); }
   };
   // Pop-up sekali untuk komisen yang baru dibayar
-  const paidNew = N.find(n => n.ic === "💸" && n.at > seen);
+  box.onkeydown = e => { if ((e.key === "Enter" || e.key === " ") && e.target.matches("li.new")) { e.preventDefault(); e.target.click(); } };
+  const paidNew = N.find(n => n.ic === "💸" && isNew(n));
   if (paidNew && !box.dataset.toasted) { box.dataset.toasted = "1"; toast("💸 " + paidNew.title + ". " + paidNew.text, "good"); }
 }
 

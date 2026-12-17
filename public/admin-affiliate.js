@@ -23,6 +23,7 @@
   };
 
   window.openAffDetail = async id => {
+    window.markAlertsRead?.({ ref: id });
     $("#adBody").innerHTML = '<p class="muted">Memuatkan…</p>'; $("#adActions").innerHTML = "";
     if (!$("#affDetail").open) $("#affDetail").showModal();
     try { cur = await arpc("admin_affiliate_detail", { p_id: id }); try { cur.emailOk = await arpc("admin_user_email_confirmed", { p_user: cur.affiliate.user_id }); } catch { cur.emailOk = null; } render(); }

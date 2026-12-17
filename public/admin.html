@@ -161,8 +161,9 @@
     <!-- ADUAN -->
     <section data-panel="complaints" hidden>
       <div class="admin-head"><div><h1>Aduan pelanggan</h1><p>Semua aduan dalam satu tempat. Produk seller boleh dirujuk kepada seller — mereka wajib membalas dalam 2 hari bekerja (Perjanjian Seller, Fasal 9).</p></div>
-        <div class="toolbar"><div class="seg" id="cpSeg"><button data-cps="todo" class="active">Perlu tindakan <em class="seg-badge" id="cpTodo" hidden></em></button><button data-cps="referred">Dirujuk</button><button data-cps="answered">Telah dibalas</button><button data-cps="done">Selesai / ditutup</button><button data-cps="all">Semua</button></div>
+        <div class="toolbar"><div class="seg" id="cpSeg"><button data-cps="todo" class="active">Belum selesai <em class="seg-badge" id="cpTodo" hidden></em></button><button data-cps="referred">Dirujuk</button><button data-cps="answered">Telah dibalas</button><button data-cps="done">Selesai / ditutup</button><button data-cps="all">Semua</button></div>
           <input id="cpSearch" placeholder="No. aduan / pelanggan / produk…" aria-label="Cari aduan"></div></div>
+      <label class="cp-auto"><input type="checkbox" id="cpAuto"><span><b>Rujuk aduan produk seller secara automatik</b><small>Aduan baharu bagi produk seller terus dihantar kepada seller (dengan e-mel) dan tarikh akhir 2 hari bekerja bermula. Admin tetap nampak semua perbualan dan boleh tekan "Aduan selesai".</small></span></label>
       <div class="table-wrap"><table class="atable"><thead><tr><th>Aduan</th><th>Pelanggan</th><th>Produk</th><th>Jenis</th><th>Status</th><th>Kemas kini</th></tr></thead><tbody id="cpRows"></tbody></table></div>
     </section>
 

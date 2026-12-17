@@ -1,5 +1,19 @@
 // Kamus BM → EN (dijana; edit bebas). Kunci = teks BM tepat seperti dipaparkan.
 window.I18N_EN = {
+  "Belum selesai": "Unresolved",
+  "Rujuk aduan produk seller secara automatik": "Refer seller product complaints automatically",
+  "Aduan baharu bagi produk seller terus dihantar kepada seller (dengan e-mel) dan tarikh akhir 2 hari bekerja bermula. Admin tetap nampak semua perbualan dan boleh tekan \"Aduan selesai\".": "New complaints about seller products go straight to the seller (with an email) and the 2-working-day deadline starts. Admin still sees the whole conversation and can press \"Complaint resolved\".",
+  "✅ Aduan selesai": "✅ Complaint resolved",
+  "Aduan selesai": "Complaint resolved",
+  "Seller membalas aduan": "Seller replied to a complaint",
+  "Pelanggan membalas aduan": "Customer replied to a complaint",
+  "Aduan baharu — dirujuk kepada seller": "New complaint — referred to seller",
+  "Aduan sedang berjalan": "Complaint in progress",
+  "Ulasan baharu": "New review",
+  "Aduan baharu bagi produk seller kini dirujuk kepada seller secara automatik (dengan e-mel).": "New complaints about seller products are now referred to the seller automatically (with email).",
+  "Rujukan automatik dimatikan. Admin rujuk aduan kepada seller secara manual.": "Automatic referral turned off. Admin refers complaints to sellers manually.",
+  "E-mel makluman dihantar kepada seller.": "Notification email sent to the seller.",
+  "Aduan dirujuk secara automatik kepada seller. Seller perlu membalas dalam 2 hari bekerja.": "Complaint referred to the seller automatically. The seller must reply within 2 working days.",
   "🔐 Tukar kata laluan admin": "🔐 Change admin password",
   "Gunakan sekurang-kurangnya 12 aksara: huruf besar, huruf kecil, nombor dan simbol.": "Use at least 12 characters: uppercase, lowercase, numbers and symbols.",
   "Kata laluan semasa": "Current password",
@@ -2249,6 +2263,7 @@ window.I18N_EN = {
   const T = s => (window.i18n ? window.i18n.t(s) : s);
   const R = (re, rep) => [re, rep];
   window.I18N_EN_RX = [
+  [/^Tugasan hari ini: (\d+) belum selesai$/, "Today's tasks: $1 unresolved"],
   [/^Backup terakhir: (.+?) — sudah (\d+) hari, buat backup baharu\.$/, "Last backup: $1 — $2 days ago, make a new backup."],
   [/^Backup terakhir: (.+)$/, "Last backup: $1"],
   [/^Backup dimuat turun: (\d+) rekod\. Simpan fail ini di tempat selamat\.$/, "Backup downloaded: $1 records. Keep this file somewhere safe."],

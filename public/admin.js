@@ -493,7 +493,7 @@ let affs = [], coms = [], affTab = "list";
 let taskT = 0;
 const arpc = async (n, a) => {
   const { data, error } = await sb.rpc(n, a); if (error) throw new Error(error.message);
-  if (/^admin_/.test(n) && /(action|bank|delete|feature|review|payout|approve|reject|verify|rename|mark|pay|settle|reply|status|suspend)/.test(n) && n !== "admin_pending_tasks" && n !== "admin_affiliate_bank_queue") {
+  if (/^admin_/.test(n) && /(action|bank|delete|feature|review|payout|approve|reject|verify|rename|mark|pay|settle|reply|status|suspend|feedback|complaint|clear|inviter)/.test(n) && n !== "admin_pending_tasks" && n !== "admin_affiliate_bank_queue") {
     clearTimeout(taskT); taskT = setTimeout(() => window.refreshAdminTasks?.(), 600);
   }
   return data;

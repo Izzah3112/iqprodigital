@@ -109,6 +109,7 @@
   const sdRow = (k, v, wide) => `<div${wide ? ' class="wide"' : ""}><span>${k}</span><b>${v}</b></div>`;
   window.openSellerDetail = async id => { if (!sellers.length) await loaders.sellers(); openSeller(id); };
   function openSeller(id) {
+    window.markAlertsRead?.({ seller_id: id });
     const s = sellers.find(x => x.id === id); if (!s) return;
     sdSeller = s;
     if (s._emailOk === undefined && s.user_id) { s._emailOk = null; arpc("admin_user_email_confirmed", { p_user: s.user_id }).then(v => { s._emailOk = v; if (sdSeller && sdSeller.id === s.id && $("#selDetail").open) openSeller(s.id); }).catch(() => {}); }
@@ -342,6 +343,7 @@
     openReview(b.dataset.revOpen);
   });
   function openReview(id) {
+    window.markAlertsRead?.({ pid: id });
     revP = sprods.find(p => p.id === id); if (!revP) return;
     const p = revP, selRow = sellers.find(x => x.id === p.seller_id), cpct = selRow?.rate?.pct ?? selSet.commission_pct, plat = Math.round(p.price_sen * cpct / 100);
     $("#revTitle").textContent = p.title;

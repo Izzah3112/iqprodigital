@@ -1325,3 +1325,203 @@ begin
 end $$;
 revoke all on function public.admin_backup() from public, anon;
 grant execute on function public.admin_backup() to authenticated;
+
+-- =====================================================================
+-- 26. Aduan & notifikasi "Perlu tindakan"
+--   • Aduan kekal "Perlu tindakan" (dan dalam senarai tugasan) selagi belum ditanda selesai / ditutup.
+--   • ID notifikasi stabil: hanya mesej baharu daripada pelanggan / seller menjadikannya notifikasi baharu,
+--     jadi bila admin tanda selesai, notifikasi yang sama hilang label "Perlu tindakan" dan dikira dibaca.
+--   • Pilihan: rujuk aduan produk seller kepada seller secara automatik (tarikh akhir 2 hari bekerja).
+--   • seller_notified_at: rekod e-mel makluman kepada seller (sekali bagi setiap rujukan).
+-- =====================================================================
+alter table public.complaints add column if not exists seller_notified_at timestamptz;
+
+create table if not exists public.complaint_settings (
+  id int primary key default 1 check (id = 1),
+  auto_refer boolean not null default false,
+  updated_at timestamptz not null default now()
+);
+insert into public.complaint_settings (id) values (1) on conflict (id) do nothing;
+alter table public.complaint_settings enable row level security;
+revoke all on public.complaint_settings from anon, authenticated;
+
+create or replace function public.admin_complaint_settings(p_auto_refer boolean default null) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare st complaint_settings;
+begin
+  if not iq_is_admin() then raise exception 'Akses admin sahaja.'; end if;
+  if p_auto_refer is not null then update complaint_settings set auto_refer = p_auto_refer, updated_at = now() where id = 1; end if;
+  select * into st from complaint_settings where id = 1;
+  return jsonb_build_object('auto_refer', st.auto_refer);
+end $$;
+grant execute on function public.admin_complaint_settings(boolean) to authenticated;
+
+-- Rujuk automatik: aduan baharu bagi produk seller terus dirujuk kepada seller jika tetapan dihidupkan
+create or replace function public.complaints_auto_refer() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.seller_id is not null and new.status = 'open' and coalesce((select auto_refer from complaint_settings where id = 1), false) then
+    new.status := 'referred'; new.referred_at := now(); new.due_at := add_working_days(now(), 2); new.seller_replied_at := null;
+  end if;
+  return new;
+end $$;
+drop trigger if exists complaints_auto_refer on public.complaints;
+create trigger complaints_auto_refer before insert on public.complaints for each row execute function public.complaints_auto_refer();
+
+create or replace function public.complaints_auto_refer_note() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.status = 'referred' and new.referred_at is not null then
+    insert into complaint_messages (complaint_id, author_role, body, internal, created_at)
+    values (new.id, 'system', 'Aduan dirujuk secara automatik kepada seller. Seller perlu membalas dalam 2 hari bekerja.', true, now() + interval '1 second');
+  end if;
+  return null;
+end $$;
+drop trigger if exists complaints_auto_refer_note on public.complaints;
+create trigger complaints_auto_refer_note after insert on public.complaints for each row execute function public.complaints_auto_refer_note();
+
+-- Notifikasi loceng admin bagi aduan
+create or replace function public.admin_activity_complaints(p_days int default 30) returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(x), '[]') from (
+    select jsonb_build_object(
+      'id', 'cp:' || c.id || ':' || (select count(*) from complaint_messages m where m.complaint_id = c.id and m.author_role in ('customer', 'seller')),
+      'type', 'complaint', 'at', coalesce(lm.created_at, c.updated_at),
+      'title', case when c.status in ('resolved', 'closed') then 'Aduan selesai'
+                    when c.status = 'referred' and c.due_at < now() and c.seller_replied_at is null then 'Seller lewat membalas aduan'
+                    when lm.author_role = 'seller' then 'Seller membalas aduan'
+                    when lm.author_role = 'customer' and (select count(*) from complaint_messages m where m.complaint_id = c.id and m.author_role = 'customer') > 1 then 'Pelanggan membalas aduan'
+                    when c.status = 'open' then 'Aduan pelanggan baharu'
+                    when c.status = 'referred' then 'Aduan baharu — dirujuk kepada seller'
+                    else 'Aduan sedang berjalan' end,
+      'detail', c.ref_no || ' · ' || c.product_title || coalesce(' · ' || (select store_name from sellers where id = c.seller_id), ''),
+      'ref', c.id,
+      'action', c.status not in ('resolved', 'closed')) x
+    from complaints c
+    left join lateral (select m.author_role, m.created_at from complaint_messages m
+                       where m.complaint_id = c.id and m.author_role in ('customer', 'seller') order by m.created_at desc limit 1) lm on true
+    where c.status not in ('resolved', 'closed') or c.updated_at >= now() - make_interval(days => p_days)) q;
+$$;
+revoke all on function public.admin_activity_complaints(int) from public, anon, authenticated;
+
+-- Ulasan: ID notifikasi stabil supaya kelulusan tidak mencipta notifikasi baharu
+create or replace function public.admin_activity_reviews(p_days int default 30) returns jsonb language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', 'rv:' || r.id,
+    'type', 'review', 'at', r.created_at, 'title', case when r.status = 'pending' then 'Ulasan baharu menunggu kelulusan' else 'Ulasan baharu' end,
+    'detail', repeat('★', r.rating) || ' · ' || coalesce(r.product_title, 'Testimoni') || ' · ' || r.display_name, 'ref', r.id, 'action', r.status = 'pending')), '[]')
+  from reviews r where r.source = 'buyer' and (r.status = 'pending' or r.created_at >= now() - make_interval(days => p_days));
+$$;
+revoke all on function public.admin_activity_reviews(int) from public, anon, authenticated;
+
+
+-- =====================================================================
+-- 27. Tugasan admin: bila admin sudah "minta lengkapkan dokumen", permohonan affiliate / seller
+--     tidak lagi dikira tugasan admin (menunggu pemohon). Ia muncul semula bila pemohon hantar semula.
+-- =====================================================================
+create or replace function public.admin_activity(p_days int default 30)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare since timestamptz := now() - make_interval(days => least(greatest(coalesce(p_days, 30), 1), 90)); r jsonb;
+begin
+  if not iq_is_admin() then raise exception 'Akses admin sahaja.'; end if;
+  select coalesce(jsonb_agg(x order by (x->>'at')::timestamptz desc), '[]') into r from (
+    select jsonb_build_object('id', 'o:' || o.id, 'type', 'order', 'at', coalesce(o.paid_at, o.created_at),
+      'title', 'Pesanan baru RM' || to_char(o.total_sen / 100.0, 'FM999990.00'), 'detail', o.order_no || ' · ' || coalesce(o.full_name, o.email), 'ref', o.order_no) x
+      from orders o where o.status = 'paid' and coalesce(o.paid_at, o.created_at) >= since
+    union all
+    select jsonb_build_object('id', 'c:' || p.id, 'type', 'customer', 'at', (to_jsonb(p)->>'created_at')::timestamptz, 'title', 'Pelanggan baru mendaftar',
+      'detail', coalesce(to_jsonb(p)->>'full_name', '—') || ' · ' || coalesce(to_jsonb(p)->>'email', ''), 'ref', to_jsonb(p)->>'email')
+      from profiles p where (to_jsonb(p)->>'created_at')::timestamptz >= since and not exists (select 1 from admins a where a.user_id = p.id)
+    union all
+    select jsonb_build_object('id', 's:' || s.id, 'type', 'seller', 'at', s.created_at, 'title', 'Permohonan seller baru',
+      'detail', s.store_name || case when s.status = 'pending' then ' · menunggu kelulusan' else '' end, 'seller_id', s.id, 'action', s.status = 'pending' and not (coalesce(s.info_request->>'kind', '') = 'request' and s.info_request->>'responded_at' is null))
+      from sellers s where s.created_at >= since
+    union all
+    select jsonb_build_object('id', 'sr:' || s.id || ':' || (s.rename_request->>'requested_at'), 'type', 'seller', 'at', s.rename_request->>'requested_at',
+      'title', 'Permohonan tukar nama kedai', 'detail', s.store_name || ' → ' || (s.rename_request->>'name'), 'seller_id', s.id, 'action', true)
+      from sellers s where s.rename_request->>'status' = 'pending'
+    union all
+    select jsonb_build_object('id', 'sd:' || s.id || ':' || (d->>'uploaded_at'), 'type', 'seller', 'at', d->>'uploaded_at', 'title', 'Seller muat naik dokumen',
+      'detail', s.store_name || ' · ' || coalesce(d->>'label', d->>'name'), 'seller_id', s.id)
+      from sellers s, jsonb_array_elements(coalesce(s.documents, '[]')) d
+      where (d->>'uploaded_at')::timestamptz >= since and (d->>'uploaded_at')::timestamptz > s.created_at + interval '1 minute'
+    union all
+    select jsonb_build_object('id', 'sb:' || s.id || ':' || s.bank_updated_at, 'type', 'seller', 'at', s.bank_updated_at, 'title', 'Seller tukar akaun bank',
+      'detail', s.store_name || ' · perlu disahkan', 'seller_id', s.id, 'action', true)
+      from sellers s where s.bank_updated_at >= since and not s.bank_verified
+    union all
+    select jsonb_build_object('id', 'p:' || p.id || ':' || coalesce(to_jsonb(p)->>'updated_at', to_jsonb(p)->>'created_at', ''), 'type', 'product',
+      'at', coalesce((to_jsonb(p)->>'updated_at')::timestamptz, (to_jsonb(p)->>'created_at')::timestamptz), 'title', 'Produk seller untuk disemak',
+      'detail', p.title || ' · ' || coalesce(p.seller_name, ''), 'action', true)
+      from products p where p.seller_id is not null and p.review_status = 'pending'
+    union all
+    select jsonb_build_object('id', 'a:' || a.id, 'type', 'affiliate', 'at', (to_jsonb(a)->>'created_at')::timestamptz,
+      'title', case when a.status = 'pending' then 'Permohonan affiliate baru' else 'Affiliate baru' end,
+      'detail', coalesce(to_jsonb(a)->>'full_name', '—') || ' · ' || coalesce(to_jsonb(a)->>'email', ''), 'ref', a.id, 'action', a.status = 'pending' and a.bank_doc_note is null)
+      from affiliates a where (to_jsonb(a)->>'created_at')::timestamptz >= since
+  ) q;
+  -- aduan pelanggan (05-aduan.sql) dan ulasan (06-ulasan.sql), jika sudah dipasang
+  if to_regprocedure('public.admin_activity_complaints(integer)') is not null then
+    execute 'select coalesce(jsonb_agg(x order by (x->>''at'')::timestamptz desc), ''[]'') from jsonb_array_elements($1 || public.admin_activity_complaints($2)) x'
+      into r using r, least(greatest(coalesce(p_days, 30), 1), 90);
+  end if;
+  if to_regprocedure('public.admin_activity_reviews(integer)') is not null then
+    execute 'select coalesce(jsonb_agg(x order by (x->>''at'')::timestamptz desc), ''[]'') from jsonb_array_elements($1 || public.admin_activity_reviews($2)) x'
+      into r using r, least(greatest(coalesce(p_days, 30), 1), 90);
+  end if;
+  return r;
+end $$;
+
+create or replace function public.admin_pending_tasks() returns jsonb
+language plpgsql stable security definer set search_path = public as $$
+declare r jsonb := '[]';
+begin
+  perform iq_need_admin();
+  select coalesce(jsonb_agg(x order by (x->>'at')::timestamptz), '[]') into r from (
+    -- Affiliate: sahkan akaun bank berdasarkan penyata
+    select jsonb_build_object('key', 'ab:' || a.id, 'view', 'affiliates', 'type', 'affiliate', 'ref', a.id,
+      'at', coalesce(a.bank_doc_uploaded_at, a.created_at), 'title', 'Sahkan akaun bank affiliate',
+      'detail', a.full_name || ' · ' || coalesce(a.bank_name, '') || ' ····' || coalesce(a.bank_account_last4, '')) x
+      from affiliates a where a.status = 'active' and not a.bank_verified and a.bank_doc_path is not null and a.bank_doc_note is null
+    union all
+    select jsonb_build_object('key', 'ap:' || a.id, 'view', 'affiliates', 'type', 'affiliate', 'ref', a.id, 'at', a.created_at,
+      'title', 'Permohonan affiliate menunggu kelulusan', 'detail', a.full_name || ' · ' || coalesce(a.email, ''))
+      from affiliates a where a.status = 'pending' and a.bank_doc_note is null   -- admin sudah minta dokumen → tunggu affiliate
+    union all
+    select jsonb_build_object('key', 'apo:' || p.id, 'view', 'affiliates', 'type', 'affiliate', 'ref', p.affiliate_id, 'at', p.created_at,
+      'title', 'Bayar komisen affiliate RM' || to_char(p.amount_sen / 100.0, 'FM999990.00'), 'detail', coalesce(a.full_name, '') || ' · ' || coalesce(p.ref, ''))
+      from affiliate_payouts p join affiliates a on a.id = p.affiliate_id where p.status = 'pending'
+    union all
+    -- Seller
+    select jsonb_build_object('key', 'sp:' || s.id, 'view', 'sellers', 'type', 'seller', 'seller_id', s.id, 'at', s.created_at,
+      'title', 'Permohonan seller menunggu kelulusan', 'detail', s.store_name || ' · ' || s.full_name)
+      from sellers s where s.status = 'pending'
+        and not (coalesce(s.info_request->>'kind', '') = 'request' and s.info_request->>'responded_at' is null)   -- admin sudah minta dokumen → tunggu seller
+    union all
+    select jsonb_build_object('key', 'sr:' || s.id, 'view', 'sellers', 'type', 'seller', 'seller_id', s.id, 'at', s.rename_request->>'requested_at',
+      'title', 'Permohonan tukar nama kedai', 'detail', s.store_name || ' → ' || (s.rename_request->>'name'))
+      from sellers s where s.rename_request->>'status' = 'pending'
+    union all
+    select jsonb_build_object('key', 'sb:' || s.id, 'view', 'sellers', 'type', 'seller', 'seller_id', s.id, 'at', coalesce(s.bank_updated_at, s.approved_at, s.created_at),
+      'title', 'Sahkan akaun bank seller', 'detail', s.store_name || ' · ' || coalesce(s.bank_name, ''))
+      from sellers s where s.status = 'active' and not s.bank_verified
+    union all
+    select jsonb_build_object('key', 'pr:' || p.id, 'view', 'sellers', 'type', 'product', 'pid', p.id,
+      'at', coalesce((to_jsonb(p)->>'updated_at')::timestamptz, p.created_at), 'title', 'Semak produk seller', 'detail', p.title || ' · ' || coalesce(p.seller_name, ''))
+      from products p where p.seller_id is not null and p.review_status = 'pending' and p.archived_at is null
+    union all
+    select jsonb_build_object('key', 'spo:' || p.id, 'view', 'sellers', 'type', 'seller', 'seller_id', p.seller_id, 'at', p.created_at,
+      'title', 'Bayar hak seller RM' || to_char(p.amount_sen / 100.0, 'FM999990.00'), 'detail', coalesce(s.store_name, '') || ' · ' || p.period)
+      from seller_payouts p join sellers s on s.id = p.seller_id where p.status = 'pending'
+    union all
+    -- Seller tidak aktif: tiada jualan & tiada log masuk 6 bulan berturut-turut (lihat §17)
+    select jsonb_build_object('key', 'si:' || s.id, 'view', 'activity', 'type', 'seller', 'seller_id', s.id, 'at', coalesce(s.inactive_notified_at, now()),
+      'title', 'Seller tidak aktif 6 bulan', 'detail', s.store_name || ' · tiada jualan & log masuk sejak ' || to_char(coalesce(seller_last_activity(s.id), s.approved_at, s.created_at) at time zone 'Asia/Kuala_Lumpur', 'DD/MM/YYYY'))
+      from sellers s where seller_is_inactive(s.id)
+  ) q;
+  -- Aduan & ulasan yang perlu tindakan (05-aduan.sql, 06-ulasan.sql)
+  return r || coalesce((select jsonb_agg(t) from (
+      select jsonb_build_object('key', 'cp:' || (x->>'ref'), 'view', 'complaints', 'type', 'complaint', 'ref', x->>'ref', 'at', x->>'at',
+        'title', case when x->>'title' = 'Seller lewat membalas aduan' then x->>'title' else 'Balas aduan pelanggan' end, 'detail', x->>'detail') t
+      from jsonb_array_elements(public.admin_activity_complaints(3650)) x where (x->>'action')::boolean
+      union all
+      select jsonb_build_object('key', 'rv:' || (x->>'ref'), 'view', 'reviews', 'type', 'review', 'ref', x->>'ref', 'at', x->>'at',
+        'title', 'Luluskan ulasan pelanggan', 'detail', x->>'detail')
+      from jsonb_array_elements(public.admin_activity_reviews(3650)) x where (x->>'action')::boolean) y), '[]');
+end $$;

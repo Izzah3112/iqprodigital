@@ -267,7 +267,9 @@ $("#cpNewForm").addEventListener("submit", async e => {
     const files = await Aduan.upload(f.files);
     const { data, error } = await sb.rpc("complaint_create", { p_order: f.dataset.order, p_product: f.product.value, p_type: f.ctype.value, p_body: f.body.value, p_files: files });
     if (error) throw new Error(error.message);
-    $("#cpNew").close(); toast(data.message, "good"); await loadComplaints();
+    $("#cpNew").close(); toast(data.message, "good");
+    BD.api("complaint-notify", { ref_no: data.ref_no }).catch(() => {});   // maklumkan seller jika aduan dirujuk automatik
+    await loadComplaints();
     const c = cpRows.find(x => x.ref_no === data.ref_no); if (c) openComplaint(c.id);
     document.getElementById("cpCard").scrollIntoView({ behavior: "smooth", block: "start" });
   } catch (err) { toast(err.message, "bad"); }

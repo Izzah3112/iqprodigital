@@ -2,7 +2,8 @@
 (() => {
   let rows = [], seg = "todo", openId = null;
   const live = c => ["open", "referred"].includes(c.status);
-  const todo = c => c.status === "open" || c.late;
+  // aduan dikira "belum selesai" (perlu tindakan) sehingga admin tekan "Aduan selesai" atau tutup aduan
+  const todo = c => !["resolved", "closed"].includes(c.status);
   const MATCH = { todo, referred: c => c.status === "referred", answered: c => c.status === "answered", done: c => ["resolved", "closed"].includes(c.status), all: () => true };
 
   async function refreshCpBadge() {
@@ -26,20 +27,30 @@
       : `<tr><td colspan="6" class="muted" style="text-align:center;padding:28px">${seg === "todo" ? "Tiada aduan yang perlu tindakan. 👍" : "Tiada aduan."}</td></tr>`;
   }
 
+  // Tetapan: rujuk aduan produk seller kepada seller secara automatik
+  const auto = $("#cpAuto");
+  async function loadAuto() { try { const s = await arpc("admin_complaint_settings", {}); if (auto) auto.checked = !!s.auto_refer; } catch {} }
+  if (auto) auto.addEventListener("change", async () => {
+    try {
+      const s = await arpc("admin_complaint_settings", { p_auto_refer: auto.checked }); auto.checked = !!s.auto_refer;
+      toast(s.auto_refer ? "Aduan baharu bagi produk seller kini dirujuk kepada seller secara automatik (dengan e-mel)." : "Rujukan automatik dimatikan. Admin rujuk aduan kepada seller secara manual.", "good");
+    } catch (err) { toast(err.message, "bad"); auto.checked = !auto.checked; }
+  });
   loaders.complaints = async () => {
     $("#cpRows").innerHTML = '<tr><td colspan="6" class="muted">Memuatkan…</td></tr>';
+    loadAuto();
     await refreshCpBadge(); paint();
     if (openId && $("#cpAdmin").open) openComplaint(openId);
   };
 
   function openComplaint(id) {
-    const c = rows.find(x => x.id === id); if (!c) return; openId = id;
+    const c = rows.find(x => x.id === id); if (!c) return; openId = id; window.markAlertsRead?.({ ref: id });
     $("#cpaTitle").textContent = "Aduan " + c.ref_no;
     const closed = c.status === "closed", finished = ["resolved", "closed"].includes(c.status);
     const acts = [
       c.seller_id && !finished && c.status !== "referred" ? `<button class="btn-sm solid" type="button" data-cpact="refer">Rujuk kepada seller</button>` : "",
       c.seller_id && c.status === "referred" && c.late ? `<button class="btn-sm" type="button" data-cpact="refer">Rujuk semula (tarikh akhir baharu)</button>` : "",
-      !finished ? `<button class="btn-sm" type="button" data-cpact="resolve">Tanda selesai</button>` : "",
+      !finished ? `<button class="btn-sm solid ok" type="button" data-cpact="resolve">✅ Aduan selesai</button>` : "",
       !closed ? `<button class="btn-sm" type="button" data-cpact="close">Tutup aduan</button>` : "",
       finished ? `<button class="btn-sm" type="button" data-cpact="reopen">Buka semula</button>` : "",
     ].join("");
@@ -109,7 +120,12 @@
     const act = a.dataset.cpact, note = $("#cpaNote").value.trim();
     if (act === "close" && !(await confirmBox("Tutup aduan ini? Pelanggan tidak boleh membalas lagi (mereka boleh buat aduan baharu).", "Tutup aduan"))) return;
     a.disabled = true;
-    try { const r = await arpc("admin_complaint_action", { p_id: openId, p_action: act, p_note: note || null }); toast(r.message, "good"); $("#cpAdmin").close(); openId = null; await loaders.complaints(); }
+    try {
+      const id = openId, r = await arpc("admin_complaint_action", { p_id: id, p_action: act, p_note: note || null });
+      let msg = r.message;
+      if (act === "refer") { try { const m = await BD.api("complaint-notify", { id }); if (m.sent) msg += " E-mel makluman dihantar kepada seller."; } catch {} }
+      toast(msg, "good"); $("#cpAdmin").close(); openId = null; await loaders.complaints(); window.refreshAdminTasks?.();
+    }
     catch (err) { toast(err.message, "bad"); a.disabled = false; }
   });
 

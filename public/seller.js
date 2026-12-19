@@ -393,7 +393,7 @@ function syncProd() {
 }
 function preview(src) { $("#imgPreview").style.setProperty("--c", pf.color.value); $("#imgPreview").innerHTML = src ? BD.photoHtml(src, "") : iconSvg(pf.icon.value || "worksheet"); }
 const mediaEd = BD.mediaEditor($("#mediaBox"));
-const xFiles = ExtraFiles($("#extraFiles"), { accept: pf.file.getAttribute("accept") || "", maxMB: 50 });
+const xFiles = ExtraFiles($("#extraFiles"), { accept: pf.file.getAttribute("accept") || "", maxMB: 500 });
 function openProd(p) {
   editing = p; pf.reset(); mediaEd.set(p); xFiles.set(p);
   $("#prodTitle").textContent = p ? "Edit produk" : "Produk baharu";
@@ -450,7 +450,7 @@ pf.addEventListener("submit", async e => {
     if (args.sale_price_sen != null && args.sale_price_sen >= args.price_sen) throw new Error("Harga promosi mesti lebih rendah daripada harga asal.");
     if (args.sale_price_sen != null && args.sale_ends_at && new Date(args.sale_ends_at) <= new Date()) throw new Error("Tarikh tamat promosi sudah lepas.");
     const file = pf.file.files[0], img = pf.image.files[0];
-    if (file && file.size > 50 * 1024 * 1024) throw new Error("Fail terlalu besar (maksimum 50MB). Untuk video panjang, guna jenis \"App / kursus\" dengan pautan.");
+    if (file && file.size > 500 * 1024 * 1024) throw new Error("Fail terlalu besar (maksimum 500MB). Untuk video panjang, guna jenis \"App / kursus\" dengan pautan.");
     if (img && img.size > 5 * 1024 * 1024) throw new Error("Gambar terlalu besar (maksimum 5MB).");
     if (file && args.kind === "download") { btn.textContent = "Memuat naik fail…"; args.file_path = await upload("product-files", file); args.file_name = safeName(file.name); }
     if (img) { btn.textContent = "Memuat naik gambar…"; args.image_path = await upload("product-images", img); }

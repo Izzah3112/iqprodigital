@@ -221,7 +221,7 @@ function previewImage(src, icon, color) {
   $("#imgPreview").innerHTML = src ? BD.photoHtml(src, "") : iconSvg(icon || "worksheet");
 }
 const mediaEd = BD.mediaEditor($("#mediaBox"));
-const xFiles = ExtraFiles($("#extraFiles"), { accept: pf.file.getAttribute("accept") || "", maxMB: 50 });
+const xFiles = ExtraFiles($("#extraFiles"), { accept: pf.file.getAttribute("accept") || "", maxMB: 500 });
 function openProduct(p) {
   editing = p; removeImage = false; pf.reset(); mediaEd.set(p); xFiles.set(p);
   $("#prodTitle").textContent = p ? "Edit produk" : "Produk baharu";
@@ -293,6 +293,7 @@ pf.addEventListener("submit", async e => {
     };
     const img = pf.image.files[0], file = pf.file.files[0];
     if (img && img.size > 5 * 1024 * 1024) throw new Error("Gambar terlalu besar (maksimum 5MB).");
+    if (file && file.size > 500 * 1024 * 1024) throw new Error("Fail terlalu besar (maksimum 500MB). Untuk video panjang, guna jenis \"App / kursus\" dengan pautan.");
     if (img) { btn.textContent = "Memuat naik gambar…"; row.image_path = await upload("product-images", slug, img); }
     else if (removeImage) row.image_path = null;
     if (file) { btn.textContent = "Memuat naik fail…"; row.file_path = await upload("product-files", slug, file); row.file_name = safeName(file.name); }

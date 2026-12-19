@@ -1,12 +1,12 @@
 // Fail produk berbilang dalam kotak yang sama: fail pertama (input asal) + sehingga 4 fail lagi (jumlah 5).
 // Digunakan dalam borang produk seller (seller.js) dan admin (admin.js).
-//   const xf = ExtraFiles(boxElement, { accept: ".pdf,.zip", maxMB: 50 });
+//   const xf = ExtraFiles(boxElement, { accept: ".pdf,.zip", maxMB: 500 });
 //   xf.set(product)            -> isi fail sedia ada (product.extra_files)
 //   xf.changed(product)        -> true jika ada fail ditambah / dibuang
 //   await xf.values(uploadFn)  -> muat naik fail baharu, pulangkan [{path, name}]
 //   xf.removed(product, list)  -> laluan fail lama yang sudah dibuang
 window.ExtraFiles = function (box, opts = {}) {
-  const MAX = 4, maxMB = opts.maxMB || 50, accept = opts.accept || "";
+  const MAX = 4, maxMB = opts.maxMB || 500, accept = opts.accept || "";
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   const safe = n => String(n || "fail").normalize("NFKD").replace(/[^\w.\-]+/g, "-").replace(/-+/g, "-").replace(/^-|-$/g, "").slice(-120) || "fail";
   const size = b => (b >= 1048576 ? (b / 1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b / 1024)) + " KB");

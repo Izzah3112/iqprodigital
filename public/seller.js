@@ -424,6 +424,10 @@ $("#newProd").addEventListener("click", () => openProd(null));
 async function upload(bucket, file) {
   const s = await BD.session();
   const path = "sellers/" + s.user.id + "/" + Date.now() + "-" + safeName(file.name);
+  if (bucket === "product-files") {   // fail produk → Cloudflare R2
+    try { return await BD.r2Upload(path, file); }
+    catch (err) { throw new Error("Fail gagal dimuat naik: " + err.message); }
+  }
   const { error } = await sb.storage.from(bucket).upload(path, file, { upsert: false, contentType: file.type || undefined });
   if (error) throw new Error((bucket === "product-files" ? "Fail" : "Gambar") + " gagal dimuat naik: " + error.message);
   return path;

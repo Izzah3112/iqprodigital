@@ -37,6 +37,39 @@ window.BD = (() => {
     return data.session;
   }
 
+  // ---- Fail produk dalam Cloudflare R2 (melalui Worker) ----
+  async function worker(name, body) {
+    if (!C.workerUrl) throw new Error("Storan fail belum disambungkan.");
+    const s = await session();
+    if (!s) throw new Error("Sila log masuk dahulu.");
+    let res;
+    try {
+      res = await fetch(C.workerUrl.replace(/\/+$/, "") + "/api/" + name, {
+        method: "POST",
+        headers: { "content-type": "application/json", authorization: "Bearer " + s.access_token },
+        body: JSON.stringify(body || {}),
+      });
+    } catch { throw new Error("Ralat rangkaian. Sila cuba lagi."); }
+    let data = {};
+    try { data = await res.json(); } catch {}
+    if (!res.ok) throw new Error(data.error || "Ralat rangkaian. Sila cuba lagi.");
+    return data;
+  }
+  // Upload fail terus ke R2. path = laluan penuh (cth "sellers/<id>/<masa>-nama.pdf")
+  async function r2Upload(path, file, onProgress) {
+    const { uploadUrl } = await worker("upload-url", { path, size: file.size });
+    await new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open("PUT", uploadUrl);
+      if (file.type) xhr.setRequestHeader("content-type", file.type);
+      xhr.upload.onprogress = e => { if (onProgress && e.lengthComputable) onProgress(Math.round(e.loaded / e.total * 100)); };
+      xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error("Upload gagal (" + xhr.status + ")")));
+      xhr.onerror = () => reject(new Error("Sambungan terputus semasa upload."));
+      xhr.send(file);
+    });
+    return path;
+  }
+
   async function api(name, body, method = "POST") {
     const s = await session();
     const q = method === "GET" && body ? "?" + new URLSearchParams(body) : "";
@@ -202,7 +235,7 @@ window.BD = (() => {
       (i.closed ? rm(i.net_sen) + " × 0%" : rm(i.net_sen) + " × " + i.rate_pct + "%") + "</span><b>" + rm(i.amount_sen) + "</b></div>").join("") + "</div>";
   }
 
-  return { comBreakdown, C, ready, sb, esc, rm, $, session, api, imageUrl, photoHtml, onSale, priceOf, cart, toast, syncAccountLink, ICONS, ICON_NAMES, iconSvg, KIND_TAG, CATEGORIES, catOf, LEVELS, SUBJECTS, levelsOf, levelTags, fillLevelPickers, readLevels, ref, cleanCode, copyText };
+  return { comBreakdown, C, ready, sb, esc, rm, $, session, api, worker, r2Upload, imageUrl, photoHtml, onSale, priceOf, cart, toast, syncAccountLink, ICONS, ICON_NAMES, iconSvg, KIND_TAG, CATEGORIES, catOf, LEVELS, SUBJECTS, levelsOf, levelTags, fillLevelPickers, readLevels, ref, cleanCode, copyText };
 })();
 
 // ---- Animated brand logo: wrap header/footer/admin logos with shine + pixel sparks ----

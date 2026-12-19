@@ -91,7 +91,7 @@ $("#library").addEventListener("click", async e => {
   const dl = e.target.closest("[data-dl]");
   if (dl) {
     dl.disabled = true; const t = dl.textContent; dl.textContent = "Menyediakan…";
-    try { const r = await api("download", { product: dl.dataset.dl, file: parseInt(dl.dataset.dlf || "0", 10) }); location.href = r.url; }
+    try { const r = await BD.worker("download-url", { product: dl.dataset.dl, file: parseInt(dl.dataset.dlf || "0", 10) }); location.href = r.url; }
     catch (err) { toast(err.message, "bad"); }
     dl.disabled = false; dl.textContent = t;
   }

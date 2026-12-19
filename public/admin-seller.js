@@ -377,12 +377,12 @@
     if (e.target.closest("[data-rev-note]") && revScan) { $("#revForm").note.value = IQScreen.note(revScan); $("#revForm").note.focus(); return; }
     const xb = e.target.closest("[data-rev-xf]");
     if ((!e.target.closest("[data-rev-file]") && !xb) || !revP) return;
-    const path = xb ? (revP.extra_files || [])[+xb.dataset.revXf]?.path : revP.file_path;
+    const fileIdx = xb ? +xb.dataset.revXf + 1 : 0;   // 0 = fail utama, 1..4 = fail tambahan
+    const win = window.open("about:blank", "_blank");  // buka tab dahulu supaya tidak disekat pop-up blocker
     try {
-      const { data, error } = await sb.storage.from("product-files").createSignedUrl(path, 300);
-      if (error || !data?.signedUrl) throw new Error(error?.message || "x");
-      window.open(data.signedUrl, "_blank", "noopener");
-    } catch { toast(ready && !/demo/.test(BD.C.supabaseUrl || "") ? "Fail tidak dapat dibuka. Semak fail wujud dalam storan." : "Mod demo: fail sebenar dibuka di sini selepas Supabase disambungkan.", "info"); }
+      const r = await BD.worker("download-url", { product: revP.id, file: fileIdx });
+      if (win) { win.opener = null; win.location.href = r.url; } else location.href = r.url;
+    } catch { if (win) win.close(); toast(ready && !/demo/.test(BD.C.supabaseUrl || "") ? "Fail tidak dapat dibuka. Semak fail wujud dalam storan." : "Mod demo: fail sebenar dibuka di sini selepas Supabase disambungkan.", "info"); }
   });
   $("#revForm").addEventListener("click", async e => {
     if (!e.target.closest("[data-rev-del]") || !revP) return;
